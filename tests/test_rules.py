@@ -28,6 +28,8 @@ GROUP, BUCKET, ROLE = "aws_security_group", "aws_s3_bucket", "aws_iam_role"
     (GROUP, "ingress", [OFFICE], [OFFICE, rule(0, to=65535)], "DG-NET-01", "critical"),
     (GROUP, "ingress", [OFFICE], [OFFICE, rule(0, protocol="-1")], "DG-NET-01", "critical"),
     (GROUP, "ingress", [OFFICE], [OFFICE, rule(22, None, v6=["::/0"])], "DG-NET-01", "critical"),
+    (GROUP, "ingress", [OFFICE], [OFFICE, rule(22, "0.0.0.0/1"), rule(22, "128.0.0.0/1")], "DG-NET-01", "critical"),
+    (GROUP, "ingress", [OFFICE], [OFFICE, rule(22, "10.0.0.0/8")], "DG-NET-03", "medium"),
     (GROUP, "ingress", [OFFICE], [OFFICE, rule(8080)], "DG-NET-02", "high"),
     (GROUP, "ingress", [OFFICE], [OFFICE, rule(22, "10.30.0.0/24")], "DG-NET-03", "medium"),
     (GROUP, "ingress", [OFFICE, rule(22)], [OFFICE], "DG-NET-03", "medium"),
@@ -35,7 +37,16 @@ GROUP, BUCKET, ROLE = "aws_security_group", "aws_s3_bucket", "aws_iam_role"
     (GROUP, "description", "a", "b", "DG-ANY-02", "medium"),
     (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Action="s3:GetObject"), "DG-S3-02", "critical"),
     (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal={"AWS": ["*"]}), "DG-S3-02", "critical"),
-    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"a": 1}), "DG-S3-05", "high"),
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"StringEquals": {"aws:SourceVpc": "vpc-1"}}), "DG-S3-05", "high"),
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"StringLike": {"aws:userid": "*"}}), "DG-S3-02", "critical"),
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"IpAddress": {"aws:SourceIp": "0.0.0.0/0"}}), "DG-S3-02", "critical"),
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"StringNotEquals": {"aws:SourceVpc": "vpc-1"}}), "DG-S3-02", "critical"),
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition={"Bool": {"aws:SecureTransport": "true"}}), "DG-S3-02", "critical"),
+    (BUCKET, "replication_configuration", [], [{"role": "r", "rules": [{"id": "copy"}]}], "DG-S3-06", "critical"),
+    (BUCKET, "replication_configuration", [{"role": "r"}], [], "DG-ANY-02", "medium"),
+    ("aws_default_security_group", "ingress", [], [rule(22)], "DG-NET-01", "critical"),
+    (GROUP, "ingress", [OFFICE], [OFFICE, rule(5432)], "DG-NET-01", "critical"),
+    (GROUP, "ingress", [rule(443)], [{**rule(443), "description": "new text"}], "DG-NET-03", "medium"),
     (BUCKET + "_public_access_block", "block_public_acls", True, False, "DG-S3-01", "critical"),
     (BUCKET, "grant", [], [{"uri": "http://acs.amazonaws.com/groups/global/AllUsers", "permissions": ["READ"]}], "DG-S3-03", "critical"),
     (BUCKET + "_server_side_encryption_configuration", "rule", [1], [2], "DG-S3-04", "high"),
@@ -97,3 +108,36 @@ def test_words():
     text = RULES.judge(Change("a.x", "aws_s3_bucket_versioning", "versioning_configuration", "changed",
                               [{"status": "Enabled"}], [{"status": "Suspended"}]))["change"]
     assert text == 'status: "Enabled" -> "Suspended"'
+
+
+@pytest.mark.parametrize("text", ['{"Statement": ["x"]}', "[1]", "not json", "null", '{"Statement": null}'])
+def test_a_strange_policy_does_not_crash(text):
+    assert RULES.judge(Change("a.x", BUCKET + "_policy", "policy", "changed", "{}", text))["rule"] == "DG-S3-05"
+
+
+@pytest.mark.parametrize("statement, text", [
+    ({"NotAction": "s3:GetObject", "Resource": "*"}, "now: Allow everything except s3:GetObject on *"),
+    ({"Action": "s3:*", "Principal": "*", "Condition": {"Bool": {"a": "b"}}}, 'now: Allow s3:* for anyone, if {"Bool": {"a": "b"}}')])
+def test_the_approver_reads_the_whole_truth(statement, text):
+    assert RULES.judge(Change("a.x", ROLE + "_policy", "policy", "changed", "{}", policy(**statement)))["change"] == text
+
+
+def test_words_for_a_copy():
+    copy = [{"role": "r", "rules": [{"destination": [{"bucket": "arn:aws:s3:::elsewhere"}]}]}]
+    assert RULES.judge(Change("a.x", BUCKET, "replication_configuration", "changed", [], copy))["change"] == "new files are copied to arn:aws:s3:::elsewhere"
+
+
+def test_words_for_network_rules():
+    entry = {**rule(22, None), "prefix_list_ids": ["pl-1"], "self": True}
+    assert RULES.judge(Change("a.x", GROUP, "ingress", "changed", [], [entry]))["change"] == "added tcp 22 from pl-1, the group itself"
+
+
+def test_values_forbidden_in_the_code_too():
+    """HTTPS for everybody and a reviewed replication are allowed in the code. Open SSH is not."""
+    def forbidden(kind, attribute, value):
+        return bool(RULES.critical_value(Change("a.x", kind, attribute, "changed", None, value)))
+    assert forbidden(GROUP, "ingress", [rule(22, "0.0.0.0/1")])
+    assert forbidden("aws_iam_role_policy_attachment", "policy_arn", "arn:aws:iam::aws:policy/AdministratorAccess")
+    assert forbidden("aws_iam_policy", "policy", policy(Action="iam:*", Resource="*"))
+    assert not forbidden(GROUP, "ingress", [rule(443)])
+    assert not forbidden(BUCKET, "replication_configuration", [{"role": "r"}])

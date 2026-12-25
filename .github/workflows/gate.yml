@@ -42,7 +42,9 @@ jobs:
           test "$code" -eq 1
 
       - name: No secret in the git history
-        run: .tools/bin/gitleaks git --no-banner --redact --ignore-gitleaks-allow --config rules/gitleaks.toml .
+        run: |
+          test ! -e .gitleaksignore
+          .tools/bin/gitleaks git --no-banner --redact --ignore-gitleaks-allow --config rules/gitleaks.toml .
 
       - name: Unit tests
         run: .tools/venv/bin/python -m pytest

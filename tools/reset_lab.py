@@ -16,7 +16,7 @@ def main() -> int:
 
     settings = load_settings()
     print(lab.down(settings))
-    for name in ("terraform.tfstate", "terraform.tfstate.backup", "events.jsonl", "incidents", "plans", "deployment-unfinished"):
+    for name in ("terraform.tfstate", "terraform.tfstate.backup", "events.jsonl", "incidents", "plans", "deployment-unfinished", "emulator-id"):
         path = settings.data / name
         if path.is_dir():
             shutil.rmtree(path)

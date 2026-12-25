@@ -65,6 +65,8 @@ def no_repair_without_approval():
 
 
 def git_history():
+    if (ROOT / ".gitleaksignore").exists():
+        return False, ".gitleaksignore could hide a secret"
     done = run("gitleaks", "git", "--no-banner", "--no-color", "--redact", "--config", "rules/gitleaks.toml",
                "--ignore-gitleaks-allow", "--log-opts=--all", ".")
     commits = re.search(r"(\d+) commits scanned", done.stdout)

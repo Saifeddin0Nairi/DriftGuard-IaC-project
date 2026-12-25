@@ -57,7 +57,7 @@ def main() -> int:
             time.sleep(0.5)
 
         first = load_settings()
-        if first.webhook_url:  # the throwaway n8n is running
+        if (ROOT / "data" / "n8n-test.json").exists():  # the throwaway n8n is running, never the author's own n8n
             import n8n_container_test
             secret, change = first.webhook_secret, n8n_container_test.change_secret
             url = first.webhook_url
@@ -104,7 +104,7 @@ def main() -> int:
         answer = alert()
         show(f"new secret also in Vault: {answer}", "approval_required" in answer)
         state = ROOT / "data" / "n8n-test.json"
-        if first.webhook_url and state.exists():  # keep the throwaway n8n usable for the next tests
+        if state.exists():  # keep the throwaway n8n usable for the next tests
             state.write_text(json.dumps({"url": url, "secret": new}), "utf-8")
     finally:
         compose("rm", "--stop", "--force", "vault")

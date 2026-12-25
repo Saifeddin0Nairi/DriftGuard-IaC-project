@@ -5,11 +5,9 @@ reach this computer, and no port has to be opened here.
 """
 from __future__ import annotations
 
-from urllib.parse import urlsplit
-
 import requests
 
-from .settings import DriftGuardError, Settings
+from .settings import DriftGuardError, Settings, private_channel
 from .vault import webhook_secret
 
 HEADER = "X-DriftGuard-Token"
@@ -27,9 +25,7 @@ def send_alert(settings: Settings, incident: dict) -> dict:
     """Returns the decision of n8n. Raises DriftGuardError when n8n did not take the alert."""
     if not settings.webhook_url:
         raise DriftGuardError("no webhook address (N8N_URL is not set in .env)")
-    address = urlsplit(settings.webhook_url)
-    if address.scheme != "https" and address.hostname not in ("127.0.0.1", "localhost"):
-        raise DriftGuardError("the secret header is never sent without HTTPS to another computer")
+    private_channel(settings.webhook_url)
     session = requests.Session()
     session.trust_env = False
     try:

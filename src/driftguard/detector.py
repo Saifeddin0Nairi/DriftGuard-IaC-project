@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from .events import now
-from .inventory import emulator_answers, nothing_left, real_resources, unmanaged
+from .inventory import emulator_answers, nothing_left, real_resources, same_emulator, unmanaged
 from .rules import Change, Rules, highest
 from .settings import Settings
 from .terraform import Terraform
@@ -132,7 +132,7 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
     if not emulator_answers(settings):
         return answer(LAB_DOWN, f"Nothing answers on {settings.endpoint}. Start it with: driftguard lab up")
     state, real = terraform.resources(), real_resources(settings)
-    if nothing_left(state, real):
+    if nothing_left(state, real) and not same_emulator(settings, real):
         return answer(LAB_DOWN, "The emulator restarted and is empty. Deploy again with: driftguard deploy", restarted=True)
 
     terraform.init()
@@ -155,7 +155,8 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
                       "Finish it with: driftguard deploy" if interrupted else "",
                       findings=findings, pending=pending, restore=restore)
     if pending:
-        return answer(NOT_DEPLOYED, "The code contains resources or settings that are not deployed yet.", pending=pending)
+        return answer(NOT_DEPLOYED, "The code and the lab are different. The code is new, or an accepted change is not "
+                      "written in the code yet.", pending=pending)
     return answer(CLEAN)
 
 

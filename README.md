@@ -2,11 +2,11 @@
 
 **Scan before deploy, watch after deploy.**
 
-DriftGuard protects infrastructure that is written as code (Terraform and Ansible) at two moments:
+DriftGuard protects infrastructure that is written as code at two moments:
 
-1. **Before deployment**, it scans the code and blocks unsafe settings and leaked secrets.
-2. **After deployment**, it compares the real infrastructure with the code. When somebody changes something
-   by hand, it scores the change, alerts the SOC through n8n, and restores the safe version after a human
+1. **Before deployment**, it scans the Terraform and Ansible code and blocks unsafe settings and leaked secrets.
+2. **After deployment**, it compares the real infrastructure with the Terraform code. When somebody changes
+   something by hand, it scores the change, sends an alert to n8n, and restores the safe version after a human
    approves.
 
 Everything runs on one computer with a local AWS emulator ([Moto](https://docs.getmoto.org/)). No AWS account
@@ -22,20 +22,22 @@ flowchart LR
     Cloud -->|real settings| Det[Detector]
     TF -->|expected settings| Det
     Det -->|events| Log[(Events file)]
-    Det -->|alert| N8N[n8n]
-    N8N -->|decision, ticket| Inc[Incident]
+    Det -->|drift| Inc[Incident]
+    Inc -->|alert| N8N[n8n]
+    N8N -->|decision, ticket| Inc
     Human([Approver]) -->|approval| Inc
     Inc -->|repair| TF
 ```
 
 ## Quick start
 
-You need Python 3.10 or newer, on Windows or Linux (x86-64). Docker is optional.
+You need Python 3.10 or newer, on Windows or Linux (x86-64). Docker is optional. The first command downloads about
+1 GB. On Windows, use a folder with a short path (less than 90 characters).
 
 ```
 python tools/bootstrap.py       # installs the pinned tools in .tools/, no admin rights
-python tools/story.py           # plays the whole story below, from zero, in about 2 minutes
-python tools/final_check.py     # checks everything (needs: python tools/bootstrap.py --dev)
+python tools/story.py           # plays the whole story below, from zero (2 to 4 minutes)
+python tools/gate_attacks.py    # attacks the gate in 26 ways, every attack must be stopped (1 minute)
 ```
 
 To use the commands one by one, open the environment (`.tools\venv\Scripts\activate` on Windows,
@@ -52,6 +54,9 @@ To use the commands one by one, open the environment (`.tools\venv\Scripts\activ
 | A human approves | `driftguard approve INC-0001` | |
 | Terraform restores the safe rule | `driftguard repair INC-0001` | `REPAIRED` |
 | Check again | `driftguard detect` | `CLEAN`, exit code 0 |
+
+If the team wants to keep a manual change, a human can accept it instead:
+`driftguard accept INC-0001 --reason "..."`. The change must then be written in the code.
 
 `driftguard watch --every 5m` repeats the check. `driftguard detect` has four possible answers: clean (0),
 drift (2), code not deployed (3), lab not running (4).
@@ -70,6 +75,7 @@ not promises for a real account.
 | Test | Result |
 |---|---|
 | Unsafe example | Blocked, 13 problems with their reason |
+| 26 attacks on the gate | All stopped. In the first version, 13 of them worked |
 | Leaked key in a temporary copy | Blocked, and the key is never printed |
 | Ten checks without any change | No false alert |
 | SSH opened to 0.0.0.0/0 by hand | Found, critical |
@@ -78,3 +84,69 @@ not promises for a real account.
 | Whole story from zero | Passed twice |
 
 Every result has its command, output, exit code and image in the [evidence index](evidence/INDEX.md).
+
+## What is in the repository
+
+| Folder | Content |
+|---|---|
+| [`src/driftguard`](src/driftguard) | The tool: gate, detector, rules, incidents, repair, n8n client, dashboard |
+| [`lab`](lab) | The safe Terraform and Ansible code |
+| [`examples/unsafe`](examples/unsafe) | Unsafe code that the gate must block |
+| [`rules`](rules) | [`gate.yml`](rules/gate.yml): the 15 blocking checks. [`severity.yml`](rules/severity.yml): the 17 severity rules |
+| [`soar`](soar) | The n8n workflow, without any credential |
+| [`tools`](tools) | Installation, tests of the whole story, measures, evidence, report |
+| [`evidence`](evidence/INDEX.md) | Real outputs and images, with their SHA-256 |
+| [`report`](report/DriftGuard_Report_v1.pdf) | The report in PDF, and its LaTeX source |
+| [`docs/IMPACT.md`](docs/IMPACT.md) | Two pages for a manager |
+
+## Connect n8n, Vault and Elasticsearch
+
+All three are optional.
+
+- **n8n.** Copy `.env.example` to `.env`, write the address and an API key, then run `driftguard soar install`. It
+  creates one workflow and one credential whose names start with "DriftGuard", and changes nothing else. You can also
+  import [`soar/driftguard-alert.workflow.json`](soar/driftguard-alert.workflow.json) by hand: see
+  [`soar/README.md`](soar/README.md).
+- **Vault.** Set `DRIFTGUARD_VAULT_URL` and `DRIFTGUARD_VAULT_TOKEN`. `python tools/vault_demo.py` shows a change of the
+  secret without any change in the code.
+- **Elasticsearch and Kibana.** `python tools/siem_demo.py up` loads the events. They already use the field names of the
+  Elastic Common Schema.
+
+The API key and the alerts are never sent without HTTPS to another computer. If n8n runs in a virtual machine, forward its
+port to `127.0.0.1`.
+
+Without them, `driftguard dashboard --open` makes a local web page from the same events.
+
+## Three locks against a real AWS account
+
+1. DriftGuard refuses every address that is not on this computer.
+2. The Terraform code contains the same rule, so plain `terraform apply` refuses too.
+3. Terraform sends all other traffic to an address where nothing listens.
+
+`python tools/local_only_test.py` tests the three locks and lists every host that Terraform contacts.
+
+## Limits
+
+- It works only with a local AWS emulator, on purpose. AWS can behave differently.
+- The GitHub workflows have not run on GitHub yet. Their steps passed in a local Ubuntu container.
+- The n8n workflow was tested on a real n8n 2.44.7 in a throwaway container. `driftguard soar install`, which uses the
+  API of n8n, was only tested against a small fake API.
+- The gate knows many tricks, but not all. Gitleaks finds secrets by their form or by their name: a password in a
+  setting with an unusual name can pass. Checkov has few checks for Ansible: they look at downloads and packages, not
+  at the SSH settings of a server.
+- Ansible code is only scanned. DriftGuard does not look inside the servers.
+- The n8n workflow writes the text of a ticket and gives a priority. It does not contact anybody yet.
+- A change is seen at the next check, not at once. DriftGuard says what changed, but not who did it.
+- Terraform can only restore what is in the code. DriftGuard says clearly when a human must finish.
+- The approval is a line in a local file. A company needs its own login and a signed approval.
+- The AWS provider stays at 6.22.1, because newer versions contact a service that cannot be local.
+
+## For the author
+
+`python tools/bootstrap.py --dev` also installs the tools for the evidence images and the report.
+`python tools/final_check.py` checks the whole project before the upload. In a copy from GitHub, its check "there is no git
+remote" fails, because a copy always has one.
+
+## Author and licence
+
+Saif Eddin Nairi, cybersecurity engineering student, EPI Digital School, Sousse. [MIT licence](LICENSE).

@@ -100,6 +100,8 @@ class Terraform:
         for item in json.loads(self.state_file.read_text("utf-8")).get("resources", []):
             if item["mode"] == "managed":
                 for instance in item["instances"]:
-                    found[f"{item['type']}.{item['name']}"] = {
+                    module = f"{item['module']}." if item.get("module") else ""
+                    index = f"[{json.dumps(instance['index_key'])}]" if "index_key" in instance else ""
+                    found[f"{module}{item['type']}.{item['name']}{index}"] = {
                         "type": item["type"], "values": instance["attributes"]}
         return found

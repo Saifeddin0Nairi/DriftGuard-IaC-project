@@ -32,7 +32,7 @@ DriftGuard checks the recipe before it is used, and then checks regularly that r
 | DevOps engineer | Knows in seconds if the code can be deployed, and why not |
 | SOC analyst | Receives a change with a severity, a reason and a ticket, not a list of technical differences |
 | Security manager (CISO) | Has a regular answer to "is our cloud still what we approved?" |
-| Auditor | Can read who changed what, when it was seen, who approved the repair, and the result |
+| Auditor | Can read what changed, when it was seen, who approved the repair, and the result |
 
 ## Before and after
 
@@ -103,5 +103,6 @@ DriftGuard refuses real accounts today, on purpose. Step 3 needs a change in the
 - **Work.** The largest cost is time: writing existing resources as code, choosing the rules with the teams, and
   answering the alerts.
 - **Running.** One small server for the checks, plus the SOC tool that the company already has.
-- **Limits.** A change is seen at the next check, not at once. Only what is in the code can be repaired. All tests
+- **Limits.** A change is seen at the next check, not at once. DriftGuard says what changed, but not who did it: the
+  activity log of the cloud (CloudTrail) must answer this question. Only what is in the code can be repaired. All tests
   used a local emulator, not a real AWS account.

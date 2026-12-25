@@ -2,6 +2,7 @@
 
     python tools/evidence.py run 04_scan_safe --phase 1 --proves "Safe code passes" -- driftguard scan
     python tools/evidence.py page 30_dashboard --phase 6 --proves "The dashboard" --url http://127.0.0.1:8000
+    python tools/evidence.py rename 31_metrics 28_metrics    new number, same output
     python tools/evidence.py index        rebuild evidence/INDEX.md from the logs
     python tools/evidence.py verify       check that every row has its files and correct SHA-256
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
+import json
 import os
 import re
 import shutil
@@ -28,7 +30,7 @@ FOLDER = ROOT / "evidence"
 INDEX = FOLDER / "INDEX.md"
 RULER = "# " + "-" * 60
 COLUMNS = 100       # characters per line in an image
-LINES = 46          # lines per image: longer outputs are split so the text stays readable
+LINES = 54          # lines per image: longer outputs are split so the text stays readable
 NAME = re.compile(r"^\d{2}_[a-z0-9_]+$")
 
 GOOD = re.compile(r"\b(PASSED|CLEAN|REPAIRED|APPROVED|verified|ALL CHECKS PASSED|OK)\b")
@@ -181,7 +183,9 @@ def build_index() -> int:
         "- **Terminal images are rendered from the saved output** (the log of the same row), because the screen",
         "  was locked during the night. They are not photos of a desktop window.",
         "- Rows whose command starts with `browser` are real screenshots of a web page in headless Chromium.",
-        "- Tokens, keys and the Windows user name are replaced by `<hidden>` and `<user>`. Nothing else is changed.",
+        "- Tokens, keys and the Windows user name are replaced by `<hidden>` and `<user>`, and the project folder by `.`.",
+        "  Nothing else is changed.",
+        "- 06 and 27 are useful failures: they show the state before a fix.",
         "- An exit code other than 0 can be the wanted result: a gate that blocks unsafe code must fail.", "",
         "Check the files: `python tools/evidence.py verify`", "",
         "| No | Phase | What it proves | Command | Exit code | Image | Log | SHA-256 of the image | SHA-256 of the log |",
@@ -255,6 +259,11 @@ def page(args: argparse.Namespace) -> int:
         browser = chromium.chromium.launch()
         tab = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1.5)
         reply = tab.goto(url, wait_until="load", timeout=90_000)
+        if args.n8n_workflow:  # the preview page of n8n receives the workflow in a message
+            tab.wait_for_load_state("networkidle", timeout=90_000)
+            tab.evaluate("workflow => window.postMessage(JSON.stringify({command: 'openWorkflow', workflow}), '*')",
+                         json.loads((ROOT / args.n8n_workflow).read_text("utf-8")))
+            tab.wait_for_selector(".vue-flow__node", timeout=60_000)
         if args.wait_for:
             tab.wait_for_selector(args.wait_for, timeout=90_000)
         tab.wait_for_timeout(args.settle * 1000)
@@ -263,7 +272,7 @@ def page(args: argparse.Namespace) -> int:
         text = tab.inner_text("body")
         browser.close()
     good = status in (0, 200)
-    shown = url if args.url else Path(args.file).as_posix()
+    shown = (url if args.url else Path(args.file).as_posix()) + (f" with {args.n8n_workflow}" if args.n8n_workflow else "")
     write_log(args.name, {
         "evidence": args.name, "phase": args.phase, "proves": args.proves, "command": f"browser {shown}",
         "started": started, "seconds": f"{time.perf_counter() - clock:.1f}", "exit code": 0 if good else 1,
@@ -271,6 +280,24 @@ def page(args: argparse.Namespace) -> int:
     build_index()
     print(f"{args.name}: {title!r}, HTTP {status or 'local file'}")
     return 0 if good else 1
+
+
+def rename(old: str, new: str) -> int:
+    """Give a recording another number. The output, the exit code and the times stay the same."""
+    fields, output = read_log(FOLDER / f"{old}.log")
+    images = images_of(old)
+    web_page = fields["command"].startswith("browser ")
+    write_log(new, {**fields, "evidence": new}, output)
+    if web_page:
+        images[0].rename(FOLDER / f"{new}.png")
+    else:
+        for image in images:
+            image.unlink()
+        render(new)
+    (FOLDER / f"{old}.log").unlink()
+    build_index()
+    print(f"{old} is now {new}")
+    return 0
 
 
 def main() -> int:
@@ -291,7 +318,11 @@ def main() -> int:
             action.add_argument("--size", default="1280x800")
             action.add_argument("--wait-for", help="CSS selector to wait for")
             action.add_argument("--settle", type=float, default=1, help="seconds to wait before the picture")
+            action.add_argument("--n8n-workflow", help="workflow file to show in the preview page of n8n")
             action.add_argument("--full", action="store_true", help="the whole page, not only the first screen")
+    action = actions.add_parser("rename")
+    action.add_argument("old")
+    action.add_argument("new")
     actions.add_parser("index")
     actions.add_parser("verify")
     options, command = sys.argv[1:], []
@@ -306,6 +337,8 @@ def main() -> int:
         if args.action == "run" and not command:
             sys.exit("Write the command to run after --")
         return run(args) if args.action == "run" else page(args)
+    if args.action == "rename":
+        return rename(args.old, args.new)
     if args.action == "index":
         print(f"{build_index()} rows in evidence/INDEX.md")
         return 0

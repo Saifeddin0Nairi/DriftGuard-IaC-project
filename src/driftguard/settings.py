@@ -5,6 +5,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -42,6 +43,15 @@ def require_local(url: str) -> str:
         raise UnsafeEndpoint(
             f"REFUSED: the AWS endpoint is {url or 'not set'}. DriftGuard only works with an "
             "emulator on this computer, for example http://127.0.0.1:5000. Nothing was done.")
+    return url
+
+
+def private_channel(url: str) -> str:
+    """A secret only travels with HTTPS, or inside this computer."""
+    address = urlsplit(url)
+    if address.scheme != "https" and address.hostname not in ("127.0.0.1", "localhost"):
+        raise DriftGuardError(f"REFUSED: a secret would travel without HTTPS to {address.hostname}. Use HTTPS, or a port "
+                              "forwarded to 127.0.0.1.")
     return url
 
 
@@ -95,6 +105,7 @@ class Settings:
 
 def load_settings() -> Settings:
     """Environment variables win over the .env file."""
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1,localhost"  # never ask a proxy for local addresses
     values = {**read_env_file(ROOT / ".env"), **{k: v for k, v in os.environ.items() if v}}
     n8n = values.get("N8N_URL", "").rstrip("/")
     webhook = values.get("DRIFTGUARD_WEBHOOK_URL") or (f"{n8n}/webhook/driftguard-alert" if n8n else "")

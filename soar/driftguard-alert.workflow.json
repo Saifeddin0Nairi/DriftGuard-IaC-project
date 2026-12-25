@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. Receive\nOnly a request with the secret header is accepted.\nWithout it, n8n answers 403.",
-        "width": 440,
-        "height": 560,
+        "content": "## 1. Receive\nOnly a request with the secret header is accepted. Without it, n8n answers 403.",
+        "width": 400,
+        "height": 480,
         "color": 4
       },
       "id": "04f525ad-8ee9-5297-a616-311a158062c1",
@@ -13,15 +13,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -80,
-        40
+        -60,
+        -20
       ]
     },
     {
       "parameters": {
         "content": "## 2. Decide\nThe severity gives the priority and the answer.",
-        "width": 620,
-        "height": 800,
+        "width": 440,
+        "height": 760,
         "color": 5
       },
       "id": "d2d7d869-6c1a-5be7-8080-c87a426d4bc0",
@@ -29,15 +29,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        400,
-        40
+        360,
+        -20
       ]
     },
     {
       "parameters": {
-        "content": "## 3. Answer\nThe decision and the ticket go back in the same HTTP answer.\nn8n never has to contact the computer of DriftGuard.",
-        "width": 580,
-        "height": 560,
+        "content": "## 3. Answer\nThe decision and the ticket go back in the same HTTP answer.",
+        "width": 440,
+        "height": 480,
         "color": 6
       },
       "id": "2cb510e4-3cc9-5768-83cc-59f5a2300afa",
@@ -45,8 +45,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1060,
-        40
+        820,
+        -20
       ]
     },
     {
@@ -62,8 +62,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -20,
-        340
+        0,
+        300
       ],
       "webhookId": "90f6760f-a8c4-5bb8-a1d6-f6eda9059513"
     },
@@ -106,7 +106,7 @@
       "typeVersion": 2.2,
       "position": [
         200,
-        340
+        300
       ]
     },
     {
@@ -221,8 +221,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        460,
-        300
+        420,
+        260
       ]
     },
     {
@@ -256,8 +256,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        760,
-        160
+        640,
+        110
       ]
     },
     {
@@ -291,8 +291,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        760,
-        320
+        640,
+        270
       ]
     },
     {
@@ -326,8 +326,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        760,
-        480
+        640,
+        430
       ]
     },
     {
@@ -361,8 +361,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        760,
-        640
+        640,
+        590
       ]
     },
     {
@@ -408,8 +408,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1120,
-        300
+        880,
+        310
       ]
     },
     {
@@ -424,8 +424,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1400,
-        300
+        1080,
+        310
       ]
     },
     {
@@ -441,8 +441,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        760,
-        860
+        640,
+        790
       ]
     }
   ],

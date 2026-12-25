@@ -10,11 +10,13 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .rules import Change, Rules, as_list
 from .settings import ScanError, Settings, read_rules
 
 LEAKS_FOUND = 3  # our own exit code for Gitleaks, because 1 also means "it crashed"
@@ -36,22 +38,38 @@ def checkov_command(root: Path) -> list[str]:
     raise ScanError("Checkov is not installed. Run: python tools/bootstrap.py")
 
 
-def run_checkov(root: Path, target: Path) -> list[dict]:
-    """Run Checkov and return its reports, one per language."""
-    hidden = [name for name in (".checkov.yml", ".checkov.yaml") if (target / name).exists()]
-    if hidden:
-        raise ScanError(f"{hidden[0]} in the scanned folder could switch checks off. Remove it.")
-    done = subprocess.run(
-        [*checkov_command(root), "-d", str(target), "--framework", "terraform", "ansible",
-         "--skip-download", "--soft-fail", "-o", "json"],
-        capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})
+def refuse_switches(target: Path) -> None:
+    """Files that could switch a check off, or that only Terraform reads. The scan must not say "passed"."""
+    for name in (".checkov.yml", ".checkov.yaml", ".gitleaksignore"):
+        if (target / name).exists():
+            raise ScanError(f"{name} in the scanned folder could switch checks off. Remove it.")
+    if ignored := next(target.rglob("*.tf.json"), None):
+        raise ScanError(f"{ignored.name}: Terraform reads this file but Checkov does not. Write it as .tf")
+
+
+def ask_checkov(root: Path, folder: Path, *what: str) -> list[dict]:
+    """Run Checkov in the scanned folder, with an empty home folder and without its variables.
+
+    Checkov looks for a .checkov.yaml in the current folder and in the home folder, and reads
+    CKV_... variables. Any of them could silently switch a check off.
+    """
+    with tempfile.TemporaryDirectory(prefix="driftguard-") as home:
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("CKV_", "CHECKOV_", "BC_"))}
+        env.update(PYTHONUTF8="1", HOME=home, USERPROFILE=home)
+        done = subprocess.run([*checkov_command(root), *what, "--skip-download", "--soft-fail", "-o", "json"],
+                              capture_output=True, text=True, encoding="utf-8", env=env, cwd=folder)
     try:
         if done.returncode != 0:
             raise ValueError(f"exit code {done.returncode}")
         reports = json.loads(done.stdout)
     except ValueError as error:
         raise ScanError(f"Checkov did not finish ({error}):\n{done.stderr[-800:]}") from error
-    reports = reports if isinstance(reports, list) else [reports]
+    return reports if isinstance(reports, list) else [reports]
+
+
+def run_checkov(root: Path, target: Path) -> list[dict]:
+    """Scan the code and return the reports of Checkov, one per language."""
+    reports = ask_checkov(root, target, "-d", str(target), "--framework", "terraform", "ansible")
     unread = [name for report in reports for name in report.get("results", {}).get("parsing_errors", [])]
     if unread:
         raise ScanError("Checkov cannot read: " + ", ".join(Path(name).name for name in unread))
@@ -67,7 +85,8 @@ def run_gitleaks(root: Path, target: Path, report: Path) -> list[dict]:
         raise ScanError("Gitleaks is not installed. Run: python tools/bootstrap.py")
     report.unlink(missing_ok=True)
     done = subprocess.run(
-        [program, "dir", str(target), "--config", str(root / "rules" / "gitleaks.toml"), "--redact",
+        [program, "dir", str(target), "--config", str(root / "rules" / "gitleaks.toml"),
+         "--gitleaks-ignore-path", str(report.parent), "--redact",
          "--ignore-gitleaks-allow", "--no-banner", "--exit-code", str(LEAKS_FOUND),
          "--report-format", "json", "--report-path", str(report)],
         capture_output=True, text=True, encoding="utf-8", cwd=root)
@@ -118,6 +137,7 @@ def scan(settings: Settings, target: Path) -> dict:
     target = target.resolve()
     if not target.is_dir():
         raise ScanError(f"{target} is not a folder")
+    refuse_switches(target)
     started = time.perf_counter()
     folder = settings.data / "reports"
     folder.mkdir(parents=True, exist_ok=True)
@@ -136,6 +156,43 @@ def scan(settings: Settings, target: Path) -> dict:
     result["files"][0].write_text(json.dumps(summary, indent=2), encoding="utf-8")
     write_junit(result, result["files"][1])
     return result
+
+
+def scan_plan(settings: Settings, plan: dict) -> list[dict]:
+    """Check the final values, just before they are applied. Returns the blocking problems.
+
+    A value can be hidden in the code, for example base64decode("MC4wLjAuMC8w") for 0.0.0.0/0.
+    In the plan, Terraform has already calculated it.
+    """
+    with tempfile.TemporaryDirectory(prefix="driftguard-") as folder:
+        file = Path(folder) / "plan.json"
+        file.write_text(json.dumps(plan), encoding="utf-8")
+        reports = ask_checkov(settings.root, Path(folder), "-f", str(file), "--framework", "terraform_plan")
+    if not any(report.get("results") for report in reports):
+        raise ScanError("Checkov could not read the plan")
+    problems = sort_findings(load_policy(settings.root), reports, [], settings.root)["blocking"]
+    # A second opinion: what is critical when somebody does it by hand is not allowed in the code either.
+    rules = Rules(settings.root / "rules" / "severity.yml")
+    for change in planned_values(plan.get("planned_values", {}).get("root_module", {})):
+        if finding := rules.critical_value(change):
+            problems.append({"check": finding["rule"], "resource": change.address, "reason": finding["title"]})
+    return problems
+
+
+def planned_values(module: dict) -> list[Change]:
+    """Every final value of the plan, also inside modules, as if somebody had just written it."""
+    changes = []
+    for item in module.get("resources", []):
+        kind, values = item["type"], dict(item["values"])
+        if kind == "aws_vpc_security_group_ingress_rule" or (kind == "aws_security_group_rule" and values.get("type") == "ingress"):
+            # a rule outside its group: write it like the groups do, so the same severity rules can read it
+            values = {"ingress": [{"protocol": values.get("ip_protocol") or values.get("protocol"),
+                                   "from_port": values.get("from_port") or 0, "to_port": values.get("to_port") or 0,
+                                   "cidr_blocks": values.get("cidr_blocks") or as_list(values.get("cidr_ipv4")),
+                                   "ipv6_cidr_blocks": values.get("ipv6_cidr_blocks") or as_list(values.get("cidr_ipv6"))}]}
+            kind = "aws_security_group"
+        changes += [Change(item["address"], kind, name, "changed", None, value) for name, value in values.items()]
+    return changes + [change for child in module.get("child_modules", []) for change in planned_values(child)]
 
 
 def write_junit(result: dict, path: Path) -> None:

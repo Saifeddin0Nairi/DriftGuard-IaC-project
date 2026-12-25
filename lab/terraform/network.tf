@@ -6,6 +6,17 @@ resource "aws_vpc" "lab" {
   tags = { Name = "driftguard-lab" }
 }
 
+# AWS creates this group in every network and it cannot be deleted. Here it is closed: no rule.
+# Without this block, Terraform would not see an SSH port that somebody opens in it. The two
+# empty lists are important: without them, Terraform would see the port but not close it.
+resource "aws_default_security_group" "lab" {
+  vpc_id  = aws_vpc.lab.id
+  ingress = []
+  egress  = []
+
+  tags = { Name = "driftguard-default-closed" }
+}
+
 # The rules are written inside the security group on purpose. With separate rule
 # resources, Terraform would not see, or remove, a rule that somebody adds by hand.
 resource "aws_security_group" "web" {

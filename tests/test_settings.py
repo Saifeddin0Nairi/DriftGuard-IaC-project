@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from driftguard.lock import only_one
-from driftguard.settings import ROOT, DriftGuardError, UnsafeEndpoint, read_env_file, read_rules, require_local
+from driftguard.settings import ROOT, DriftGuardError, UnsafeEndpoint, load_settings, read_env_file, read_rules, require_local
 from driftguard.terraform import Terraform, safe_environment
 
 
@@ -76,3 +76,21 @@ def test_a_broken_rule_file_is_a_clear_error(tmp_path, text):
     (tmp_path / "gate.yml").write_text(text, encoding="utf-8")
     with pytest.raises(DriftGuardError, match="gate.yml cannot be used"):
         read_rules(tmp_path / "gate.yml")
+
+
+def test_settings_from_the_environment(monkeypatch):
+    for name in ("N8N_URL", "DRIFTGUARD_WEBHOOK_URL", "DRIFTGUARD_AWS_ENDPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("driftguard.settings.read_env_file", lambda path: {"N8N_URL": "http://127.0.0.1:5678/", "N8N_API_KEY": "file"})
+    monkeypatch.setenv("N8N_API_KEY", "environment")
+    found = load_settings()
+    assert found.webhook_url == "http://127.0.0.1:5678/webhook/driftguard-alert"
+    assert found.n8n_api_key == "environment"  # the environment wins over the file
+    assert found.endpoint == "http://127.0.0.1:5000"
+
+
+def test_the_provider_has_fake_keys_and_the_lab_has_a_closed_default_group():
+    folder = ROOT / "lab" / "terraform"
+    assert re.search(r'access_key\s+= "testing"', (folder / "providers.tf").read_text("utf-8"))
+    group = (folder / "network.tf").read_text("utf-8").split('resource "aws_default_security_group" "lab" {')[1].split("\n}")[0]
+    assert re.search(r"ingress = \[\]", group) and re.search(r"egress  = \[\]", group)  # explicit, or Terraform does not close it again

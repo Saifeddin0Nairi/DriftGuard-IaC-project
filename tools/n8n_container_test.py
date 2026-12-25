@@ -6,7 +6,8 @@ container listens on 127.0.0.1 only, and it is deleted at the end. Your own n8n 
     python tools/n8n_container_test.py           start, test the four decisions and the refusals, delete
     python tools/n8n_container_test.py --keep    leave it running and print its address (for the story)
     python tools/n8n_container_test.py --show INC-0001   what this n8n did for an incident
-    python tools/n8n_container_test.py --stop    delete it
+    python tools/n8n_container_test.py --preview the editor only, in preview mode: no account, nothing is saved
+    python tools/n8n_container_test.py --stop    delete both containers
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from common import ROOT, use_project_python
 
 IMAGE = "n8nio/n8n:2.44.7@sha256:942bc274709f27f99f7c6024a785d8e8f75ac06838cabcba448abb8d9127ec7b"
 NAME, PORT = "driftguard-n8n-test", 5679
+PREVIEW, PREVIEW_PORT = "driftguard-n8n-preview", 5680
+QUIET = ["-e", "N8N_DIAGNOSTICS_ENABLED=false", "-e", "N8N_VERSION_NOTIFICATIONS_ENABLED=false", "-e", "N8N_TEMPLATES_ENABLED=false"]
 WORKFLOW = ROOT / "soar" / "driftguard-alert.workflow.json"
 STATE = ROOT / "data" / "n8n-test.json"
 START = ("n8n import:credentials --input=/import/credential.json && n8n import:workflow --input=/import/workflow.json "
@@ -65,9 +68,8 @@ def start(secret: str) -> str:
     with tempfile.TemporaryDirectory(dir=parent, prefix="n8n-") as folder:
         (Path(folder) / "workflow.json").write_text(json.dumps({**workflow, "id": "driftguardtest01"}), "utf-8")
         (Path(folder) / "credential.json").write_text(json.dumps([credential]), "utf-8")
-        docker("create", "--name", NAME, "-p", f"127.0.0.1:{PORT}:5678", "--memory", "1g",
-               "-e", "N8N_DIAGNOSTICS_ENABLED=false", "-e", "N8N_VERSION_NOTIFICATIONS_ENABLED=false",
-               "-e", "N8N_TEMPLATES_ENABLED=false", "--entrypoint", "sh", IMAGE, "-c", START)
+        docker("create", "--name", NAME, "-p", f"127.0.0.1:{PORT}:5678", "--memory", "1g", *QUIET,
+               "--entrypoint", "sh", IMAGE, "-c", START)
         docker("cp", f"{folder}/.", f"{NAME}:/import")
     docker("start", NAME)
     url = f"http://127.0.0.1:{PORT}/webhook/driftguard-alert"
@@ -81,6 +83,23 @@ def start(secret: str) -> str:
         if "true" not in docker("inspect", "-f", "{{.State.Running}}", NAME, check=False):
             break
     sys.exit("n8n did not start:\n" + docker("logs", "--tail", "25", NAME, check=False))
+
+
+def preview() -> str:
+    """Start the editor of n8n in preview mode. Returns the address of the empty canvas."""
+    import requests
+
+    docker("rm", "-f", PREVIEW, check=False)
+    docker("run", "-d", "--name", PREVIEW, "-p", f"127.0.0.1:{PREVIEW_PORT}:5678", "--memory", "1g",
+           "-e", "N8N_PREVIEW_MODE=true", *QUIET, IMAGE)
+    for _ in range(90):
+        time.sleep(1)
+        try:
+            if '"previewMode":true' in requests.get(f"http://127.0.0.1:{PREVIEW_PORT}/rest/settings", timeout=3).text:
+                return f"http://127.0.0.1:{PREVIEW_PORT}/workflows/demo"
+        except requests.RequestException:
+            pass
+    sys.exit("the preview of n8n did not start")
 
 
 def contract(url: str, secret: str) -> bool:
@@ -157,12 +176,16 @@ def main() -> int:
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--show", metavar="INCIDENT")
+    parser.add_argument("--preview", action="store_true")
     args = parser.parse_args()
     if args.show:
         show(args.show)
         return 0
+    if args.preview:
+        print(f"The editor is ready on {preview()}")
+        return 0
     if args.stop:
-        docker("rm", "-f", NAME, check=False)
+        docker("rm", "-f", NAME, PREVIEW, check=False)
         STATE.unlink(missing_ok=True)
         print("The throwaway n8n is deleted")
         return 0

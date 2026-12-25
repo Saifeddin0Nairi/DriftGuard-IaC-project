@@ -20,6 +20,8 @@ def docker_answers() -> bool:
 
 
 def compose(settings: Settings, *args: str) -> None:
+    if not shutil.which("docker"):
+        raise DriftGuardError("Docker is not installed. If the emulator runs in a window, stop it there with Ctrl+C.")
     env = {**os.environ, "MOTO_PORT": str(urlsplit(require_local(settings.endpoint)).port)}
     done = subprocess.run(["docker", "compose", "--project-directory", str(settings.root), *args],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)

@@ -35,7 +35,10 @@ def test_two_layouts_of_the_same_json_are_not_drift():
 
 def test_only_expected_differences_go_in_the_baseline(settings):
     normal = filled_by_aws(settings)
-    assert normal(Change("aws_iam_role.r", "aws_iam_role", "tags", "changed", None, {"a": 1}))         # empty place filled
+    rule = "aws_s3_bucket_server_side_encryption_configuration"
+    assert normal(Change("x.r", rule, "rule", "changed", [{"a": 1, "b": None}], [{"a": 1, "b": 2}]))    # empty place filled
+    assert not normal(Change("x.r", rule, "rule", "changed", [{"a": 1}], [{"a": 2}]))                    # other value
+    assert not normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "replication_configuration", "changed", [], [{"role": "r"}]))
     assert normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "versioning", "changed", [False], [True]))  # echo
     assert not normal(Change("aws_security_group.a", "aws_security_group", "ingress", "changed", [1], [1, 2]))
     assert not normal(Change("aws_vpc.v", "aws_vpc", "*", "deleted", {"id": 1}))

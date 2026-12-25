@@ -150,7 +150,7 @@ def check() -> int:
         if archive.exists():
             result = "verified" if sha256(archive) == spec[PLATFORM]["sha256"] else "WRONG"
         else:
-            result = "missing"
+            result = "missing" if needed else "only --dev"
         rows.append((name, spec["version"], result, [str(BIN / f"{name}{EXE}"), *spec["version_args"]], needed))
     with ThreadPoolExecutor() as pool:
         answers = list(pool.map(first_line, [row[3] for row in rows]))

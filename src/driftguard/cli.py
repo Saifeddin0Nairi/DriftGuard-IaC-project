@@ -154,9 +154,9 @@ def command_watch(args, settings) -> int:
             if new:
                 print_check(result, incident, new)
                 print(flush=True)
-        except DriftGuardError as error:  # one failed check must not stop the watch
+        except Exception as error:  # whatever happens, one failed check must not stop the watch
             totals["error"] += 1
-            print(f"{time.strftime('%H:%M:%S')}  ERROR  {error}", flush=True)
+            print(f"{time.strftime('%H:%M:%S')}  ERROR  {error or type(error).__name__}", flush=True)
         if args.count and sum(totals.values()) >= args.count:
             break
         time.sleep(max(0, args.every - (time.monotonic() - started)))
@@ -175,7 +175,7 @@ def command_incidents(args, settings) -> int:
         for finding in incident["findings"]:
             print(textwrap.fill(f"{finding['resource']}: {finding['change']}", 96, initial_indent="  ", subsequent_indent="    "))
         for step in incident["history"]:
-            print(textwrap.fill(f"{step['at'][:19]}  {step['by']:<12}{step['note']}", 98, initial_indent="  ",
+            print(textwrap.fill(f"{step['at'][:19]}  {step['by']:<12}  {step['note']}", 98, initial_indent="  ",
                                 subsequent_indent=" " * 35))
         return OK
     rows = book.all()
@@ -183,6 +183,33 @@ def command_incidents(args, settings) -> int:
         first = incident["findings"][0]
         print(f"{incident['id']}  {incident['severity']:<9}{incident['status']:<24.24}{first['resource'][:38]}")
     print(f"{len(rows)} incident(s), {len(book.open())} open")
+    return OK
+
+
+def ask_human(args, incident: dict, what: str) -> None:
+    """Typing the number takes a second, and nobody does it by accident."""
+    if args.yes:
+        return
+    try:
+        typed = input(f"Type {incident['id']} to {what}: ")
+    except EOFError:  # no keyboard: a script or a scheduled task
+        typed = ""
+    if typed.strip().upper() != incident["id"]:
+        raise DriftGuardError("\nNothing was done: a human must type the incident number")
+
+
+def command_accept(args, settings) -> int:
+    from .incidents import Incidents
+    from .repair import accept
+    incident = Incidents(settings).get(args.id)
+    for finding in incident["findings"]:
+        print(textwrap.fill(f"{finding['severity'].upper()} {finding['resource']}: {finding['change']}", 96,
+                            initial_indent="  keep  ", subsequent_indent=" " * 8))
+    ask_human(args, incident, "keep this manual change")
+    with only_one(settings):
+        accept(settings, args.id, args.by or getpass.getuser(), args.reason)
+    print(f"ACCEPTED by {args.by or getpass.getuser()}. Now write the change in the code: until then, \"detect\" can answer "
+          "\"code not deployed\".")
     return OK
 
 
@@ -195,13 +222,7 @@ def command_approve(args, settings) -> int:
         print(textwrap.fill(f"{finding['resource']}: {finding['change']}", 96, initial_indent="  undo  ", subsequent_indent=" " * 8))
         if not finding["repairable"]:
             print("        (Terraform cannot undo this one: a human must do it)")
-    if not args.yes:
-        try:
-            typed = input(f"Type {incident['id']} to approve the repair: ")
-        except EOFError:  # no keyboard: a script or a scheduled task
-            typed = ""
-        if typed.strip().upper() != incident["id"]:
-            raise DriftGuardError("\nNothing was approved: a human must type the incident number")
+    ask_human(args, incident, "approve the repair")
     with only_one(settings):
         book.approve(args.id, args.by or getpass.getuser())
     print(f"APPROVED by {args.by or getpass.getuser()}. Next step: driftguard repair {incident['id']}")
@@ -281,6 +302,11 @@ def build_parser() -> argparse.ArgumentParser:
     approve.add_argument("id")
     approve.add_argument("--by", help="who approves (default: the user name)")
     approve.add_argument("--yes", action="store_true", help="do not ask to confirm")
+    accept = add("accept", command_accept, "a human keeps a manual change instead of repairing it")
+    accept.add_argument("id")
+    accept.add_argument("--reason", required=True, help="why the change is kept (saved in the incident)")
+    accept.add_argument("--by", help="who accepts (default: the user name)")
+    accept.add_argument("--yes", action="store_true", help="do not ask to confirm")
     add("repair", command_repair, "restore the code version of an approved incident").add_argument("id")
     add("dashboard", command_dashboard, "make a local web page from the events").add_argument(
         "--open", action="store_true", help="open it in the browser")

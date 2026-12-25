@@ -36,8 +36,10 @@ def _ask(settings: Settings) -> dict[str, dict[str, dict]]:
               for group in page["SecurityGroups"] if group["GroupName"] != "default"]
     roles = [role for page in iam.get_paginator("list_roles").paginate() for role in page["Roles"]
              if not role["Path"].startswith("/aws-service-role/")]
+    networks = ec2.describe_vpcs()["Vpcs"]
     return {
-        "aws_vpc": {vpc["VpcId"]: {} for vpc in ec2.describe_vpcs()["Vpcs"] if not vpc["IsDefault"]},
+        "default network": {vpc["VpcId"]: {} for vpc in networks if vpc["IsDefault"]},
+        "aws_vpc": {vpc["VpcId"]: {} for vpc in networks if not vpc["IsDefault"]},
         "aws_security_group": {group["GroupId"]: {"name": group["GroupName"], "ingress": ingress_of(group)}
                                for group in groups},
         "aws_s3_bucket": {bucket["Name"]: {"name": bucket["Name"]} for bucket in s3.list_buckets()["Buckets"]},
@@ -53,8 +55,18 @@ def ingress_of(group: dict) -> list[dict]:
             for rule in group["IpPermissions"]]
 
 
+def remember_emulator(settings: Settings, real: dict[str, dict]) -> None:
+    """The emulator creates a new default network at each start, so its name identifies this run."""
+    (settings.data / "emulator-id").write_text(" ".join(sorted(real["default network"])), encoding="utf-8")
+
+
+def same_emulator(settings: Settings, real: dict[str, dict]) -> bool:
+    file = settings.data / "emulator-id"
+    return file.exists() and file.read_text("utf-8") == " ".join(sorted(real["default network"]))
+
+
 def nothing_left(state: dict[str, dict], real: dict[str, dict]) -> bool:
-    """True when no resource of the state exists any more: the emulator restarted and is empty."""
+    """True when no resource of the state exists any more: a restart, or everything was deleted by hand."""
     known = [(item["type"], item["values"][NAME_IN_STATE[item["type"]]])
              for item in state.values() if item["type"] in NAME_IN_STATE]
     return bool(known) and not any(name in real[kind] for kind, name in known)

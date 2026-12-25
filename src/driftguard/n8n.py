@@ -11,7 +11,7 @@ from pathlib import Path
 
 import requests
 
-from .settings import ROOT, DriftGuardError, Settings
+from .settings import ROOT, DriftGuardError, Settings, private_channel
 from .soar import HEADER
 from .vault import webhook_secret
 
@@ -24,7 +24,7 @@ class N8n:
     def __init__(self, settings: Settings):
         if not settings.n8n_url or not settings.n8n_api_key:
             raise DriftGuardError("N8N_URL and N8N_API_KEY are not set in .env (n8n: Settings > n8n API)")
-        self.url = f"{settings.n8n_url}/api/v1"
+        self.url = f"{private_channel(settings.n8n_url)}/api/v1"
         self.session = requests.Session()
         self.session.trust_env = False
         self.session.headers["X-N8N-API-KEY"] = settings.n8n_api_key

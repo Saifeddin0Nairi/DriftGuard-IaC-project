@@ -1,8 +1,10 @@
 """Deploy the code, and put it back after an approved incident.
 
 Nothing here runs without a check first:
-  deploy   the gate must pass, and there must be no manual change to hide or overwrite
+  deploy   the gate must pass for the code and for the final plan, and there must be no manual
+           change to hide or overwrite
   repair   a human must have approved exactly the changes that exist now
+  accept   a human keeps exactly the changes that exist now, and gives a reason
 """
 from __future__ import annotations
 
@@ -10,10 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .detector import CLEAN, DRIFT, EMPTY, LAB_DOWN, changes_in, check, fingerprint, only_filled, same
-from .events import write_event
-from .inventory import emulator_answers
-from .incidents import APPROVED, NEEDS_HANDS, REPAIRED, Incidents
+from .events import now, write_event
+from .inventory import emulator_answers, real_resources, remember_emulator
+from .incidents import ACCEPTED, APPROVED, NEEDS_HANDS, REPAIRED, WAITING, Incidents
 from .rules import Change, Rules
+from .scan import scan_plan
 from .settings import DriftGuardError, Settings
 from .terraform import Terraform
 
@@ -42,10 +45,14 @@ def store_baseline(terraform: Terraform, expected, planned: tuple[bool, Path] | 
 
 
 def filled_by_aws(settings: Settings):
-    """After a deployment, only two differences are normal: an empty place that was filled, and an echo."""
-    echoes = Rules(settings.root / "rules" / "severity.yml").echoes
-    return lambda change: change.kind == "changed" and (
-        only_filled(change.before, change.after) or f"{change.type}.{change.attribute}" in echoes)
+    """After a deployment, only the differences listed in severity.yml are normal."""
+    rules = Rules(settings.root / "rules" / "severity.yml")
+
+    def expected(change: Change) -> bool:
+        name = f"{change.type}.{change.attribute}"
+        return change.kind == "changed" and name in rules.filled_by_aws and (
+            name in rules.echoes or only_filled(change.before, change.after))
+    return expected
 
 
 def deploy(settings: Settings) -> list[str]:
@@ -62,14 +69,18 @@ def deploy(settings: Settings) -> list[str]:
     if before.status == DRIFT:
         raise DriftGuardError(
             "REFUSED: somebody changed the lab by hand. A deployment would overwrite that change without "
-            "any approval.\nRun first: driftguard detect")
+            "any approval.\nRun first: driftguard detect. Then approve the repair, or accept the change.")
     if before.status == CLEAN:
         unfinished.unlink(missing_ok=True)
         return []
-    if before.restarted:  # make a new plan for an empty cloud
+    plan = terraform.plans / "normal.tfplan"  # the check has just made this plan
+    if before.restarted:  # make a new one for an empty cloud
         terraform.plan("normal")
+    if hidden := scan_plan(settings, terraform.show(plan)):
+        raise DriftGuardError("REFUSED: the final plan contains unsafe values that the code scan did not see.\n" + "\n".join(
+            f"    {item['check']}  {item['resource']}: {item['reason']}" for item in hidden))
     unfinished.write_text("see deploy() in repair.py")
-    terraform.apply(terraform.plans / "normal.tfplan")  # the plan that the check has just made
+    terraform.apply(plan)  # exactly what was scanned
     with ThreadPoolExecutor() as pool:
         rest = pool.submit(terraform.plan, "after")
         baseline = pool.submit(terraform.plan, "baseline", "-refresh-only")
@@ -79,6 +90,7 @@ def deploy(settings: Settings) -> list[str]:
     if strange:
         raise DriftGuardError(f"{strange[0].address} changed during the deployment. Run: driftguard detect")
     unfinished.unlink()
+    remember_emulator(settings, real_resources(settings))
     deployed = before.pending or sorted(terraform.resources())
     write_event(settings, "lab-deployed", f"{len(deployed)} resource(s) deployed", types=("creation",))
     return deployed
@@ -120,6 +132,27 @@ def repair(settings: Settings, identity: str) -> dict:
         incidents.move(incident, NEEDS_HANDS, "repair-incomplete", f"Terraform cannot restore: {names}", outcome="failure")
     else:
         incidents.move(incident, REPAIRED, "incident-repaired", "Terraform restored the version of the code")
+    return incident
+
+
+def accept(settings: Settings, identity: str, by: str, reason: str) -> dict:
+    """A human decides to keep a manual change. It becomes the new normal state, and the code must follow."""
+    incidents = Incidents(settings)
+    incident = incidents.get(identity)
+    if incident["status"] not in (WAITING, NEEDS_HANDS):
+        raise DriftGuardError(f"{incident['id']} cannot be accepted: its status is \"{incident['status']}\"")
+    unknown = [finding["resource"] for finding in incident["findings"] if finding["kind"] == "unmanaged"]
+    if unknown:
+        raise DriftGuardError(f"REFUSED: {unknown[0]} is not in the code. Import it with \"terraform import\", or delete it.")
+    terraform = Terraform(settings)
+    current = check(settings, incidents.unresolved())
+    if current.fingerprint != incident["fingerprint"]:
+        raise DriftGuardError("REFUSED: the lab is not the one of this incident any more. Run: driftguard detect")
+    seen = {(item["address"], item["attribute"]) for item in incident["restore"]}
+    if store_baseline(terraform, lambda change: (change.address, change.attribute) in seen):
+        raise DriftGuardError("REFUSED: something else changed at the same time. Run: driftguard detect")
+    incident["approval"] = {"by": by, "at": now(), "decision": "accepted", "reason": reason}
+    incidents.move(incident, ACCEPTED, "change-accepted", f"kept by {by}: {reason}", by)
     return incident
 
 

@@ -6,8 +6,10 @@ import pytest
 import soar_stand_in
 from conftest import ROOT
 
+from driftguard import vault
 from driftguard.events import read_events, record_alerts, record_check
 from driftguard.incidents import Incidents
+from driftguard.n8n import N8n
 from driftguard.settings import DriftGuardError
 from driftguard.soar import send_alert
 
@@ -64,3 +66,31 @@ def test_events_use_ecs_names(settings, drift, incident):
     alert = read_events(settings)[-1]
     assert alert["event.kind"] == "alert" and alert["event.severity"] == 99
     assert alert["threat.technique.id"] == ["T1686.001"]
+
+
+@pytest.mark.parametrize("answer", [b"<html>hello</html>", b"[]", b'{"decision": "log_only"}', b"null"])
+def test_a_strange_answer_is_not_a_decision(ready, incident, monkeypatch, answer):
+    monkeypatch.setattr(soar_stand_in.Handler, "answer", lambda self, code, content: (
+        self.send_response(200), self.send_header("Content-Length", str(len(answer))), self.end_headers(), self.wfile.write(answer)))
+    with pytest.raises(DriftGuardError, match="not a decision"):
+        send_alert(ready, incident)
+
+
+def test_the_secret_can_come_from_vault(settings, monkeypatch):
+    class Reply:
+        status_code = 200
+        def json(self): return {"data": {"data": {"value": "from-vault"}}}
+
+    asked = []
+    monkeypatch.setattr(vault.requests.Session, "get", lambda self, url, **more: asked.append((url, more["headers"])) or Reply())
+    secure = replace(settings, vault_url="http://127.0.0.1:8201", vault_token="small-token", webhook_secret="from-env")
+    assert vault.webhook_secret(secure) == "from-vault"
+    assert asked == [("http://127.0.0.1:8201/v1/secret/data/driftguard/webhook", {"X-Vault-Token": "small-token"})]
+    Reply.status_code = 403
+    with pytest.raises(DriftGuardError, match="Vault refused"):
+        vault.webhook_secret(secure)
+
+
+def test_the_api_key_of_n8n_follows_the_same_rule(settings):
+    with pytest.raises(DriftGuardError, match="without HTTPS"):
+        N8n(replace(settings, n8n_url="http://192.168.56.101:5678", n8n_api_key="k"))

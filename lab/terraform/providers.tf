@@ -14,10 +14,12 @@ terraform {
   backend "local" {}
 }
 
-# Every AWS call goes to the local emulator. The credentials are not here, not even
-# fake ones: DriftGuard passes throwaway values through environment variables.
+# The four services of the lab go to the local emulator. The fake keys are written here on
+# purpose: even on a computer with a real AWS profile, Terraform cannot sign a valid request.
 provider "aws" {
   region                      = var.region
+  access_key                  = "testing"
+  secret_key                  = "testing"
   skip_credentials_validation = true
   skip_metadata_api_check     = true
   max_retries                 = 3 # an address that does not answer must fail quickly

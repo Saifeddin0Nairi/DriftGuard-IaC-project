@@ -8,7 +8,8 @@ from .events import now, write_event
 from .settings import DriftGuardError, Settings
 
 WAITING, APPROVED, NEEDS_HANDS = "waiting for approval", "approved", "needs manual work"
-REPAIRED, GONE, REPLACED = "repaired", "closed: the change is gone", "closed: replaced by a newer incident"
+REPAIRED, ACCEPTED = "repaired", "accepted: the code must follow"
+GONE, REPLACED = "closed: the change is gone", "closed: replaced by a newer incident"
 OPEN = (WAITING, APPROVED, NEEDS_HANDS)
 
 
@@ -46,8 +47,12 @@ class Incidents:
                     driftguard__incident=incident["id"], driftguard__status=incident["status"])
 
     def unresolved(self) -> list[dict]:
-        """Values that a repair could not restore. The detector looks at them again each time."""
-        return [item for incident in self.open() if incident["status"] == NEEDS_HANDS for item in incident["restore"]]
+        """Values from before the open incidents. The detector looks at them again each time.
+
+        All open incidents count, not only those that need manual work: when a new change replaces
+        an incident, the values that a repair could not restore must not be forgotten.
+        """
+        return [item for incident in self.open() for item in incident["restore"]]
 
     def update(self, check: Check) -> tuple[dict | None, bool]:
         """Open, keep or close incidents after a check. Returns (incident, it is new)."""

@@ -1,6 +1,7 @@
 """Turn a raw change into a finding: which rule, how serious, and why."""
 from __future__ import annotations
 
+import ipaddress
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,8 +10,9 @@ from typing import Any
 from .settings import DriftGuardError, read_rules
 
 SEVERITIES = ("low", "medium", "high", "critical")  # from the least to the most serious
-INTERNET = ("0.0.0.0/0", "::/0")
 PUBLIC_GROUPS = ("/global/AllUsers", "/global/AuthenticatedUsers")
+WHO_OR_WHERE = ("aws:sourcevpc", "aws:sourcevpce", "aws:sourceip", "aws:sourcearn", "aws:sourceaccount",
+                "aws:principalorgid", "aws:principalarn", "aws:principalaccount")
 ADMIN_POLICIES = ("/AdministratorAccess", "/IAMFullAccess", "/PowerUserAccess")
 
 
@@ -38,6 +40,15 @@ def added(before: Any, after: Any) -> list:
     return [item for item in as_list(after) if json.dumps(item, sort_keys=True) not in old]
 
 
+def is_internet(address: str) -> bool:
+    """0.0.0.0/0, and also very wide ranges: 0.0.0.0/1 and 128.0.0.0/1 together are the whole internet."""
+    try:
+        network = ipaddress.ip_network(address, strict=False)
+    except ValueError:
+        return False
+    return network.prefixlen < (8 if network.version == 4 else 16)
+
+
 def new_statements(change: Change) -> list[dict]:
     """Statements of the policies after the change. For a list of policies, only the new ones."""
     if change.attribute == "inline_policy":
@@ -50,14 +61,19 @@ def new_statements(change: Change) -> list[dict]:
             found += as_list(json.loads(text or "{}").get("Statement"))
         except (TypeError, ValueError, AttributeError):
             continue
-    return found
+    return [statement for statement in found if isinstance(statement, dict)]
 
 
 # ---------------------------------------------------------------- the tests named in severity.yml
 
+def network_only(entries: Any) -> list[dict]:
+    """The rules without their description: a new text is not a new opening."""
+    return [{key: value for key, value in entry.items() if key != "description"} for entry in as_list(entries)]
+
+
 def opens_to_internet(change: Change, rule: dict) -> bool:
-    for entry in added(change.before, change.after):
-        if not set(as_list(entry.get("cidr_blocks")) + as_list(entry.get("ipv6_cidr_blocks"))) & set(INTERNET):
+    for entry in added(network_only(change.before), network_only(change.after)):
+        if not any(map(is_internet, as_list(entry.get("cidr_blocks")) + as_list(entry.get("ipv6_cidr_blocks")))):
             continue
         ports = rule.get("ports")
         everything = entry.get("protocol") == "-1"
@@ -66,11 +82,21 @@ def opens_to_internet(change: Change, rule: dict) -> bool:
     return False
 
 
+def protects(condition: dict | None) -> bool:
+    """A condition only protects when it says who or where, and does not accept everything."""
+    for operator, tests in (condition or {}).items():
+        if isinstance(tests, dict) and "Not" not in operator and "IfExists" not in operator:
+            for key, values in tests.items():
+                if key.lower() in WHO_OR_WHERE and not any(value == "*" or is_internet(str(value)) for value in as_list(values)):
+                    return True
+    return False
+
+
 def allows_anyone(change: Change, rule: dict) -> bool:
     for statement in new_statements(change):
         principal = statement.get("Principal")
         who = as_list(principal.get("AWS")) if isinstance(principal, dict) else as_list(principal)
-        if statement.get("Effect") == "Allow" and not statement.get("Condition") and (
+        if statement.get("Effect") == "Allow" and not protects(statement.get("Condition")) and (
                 "*" in who or "NotPrincipal" in statement):
             return True
     return False
@@ -92,6 +118,10 @@ def attaches_admin_policy(change: Change, rule: dict) -> bool:
     return any(str(arn).endswith(ADMIN_POLICIES) for arn in added(change.before, change.after))
 
 
+def something_added(change: Change, rule: dict) -> bool:
+    return bool(added(change.before, change.after))
+
+
 def deleted(change: Change, rule: dict) -> bool:
     return change.kind == "deleted"
 
@@ -101,7 +131,8 @@ def unmanaged(change: Change, rule: dict) -> bool:
 
 
 TESTS = {test.__name__: test for test in (
-    opens_to_internet, allows_anyone, allows_everything, public_grant, attaches_admin_policy, deleted, unmanaged)}
+    opens_to_internet, allows_anyone, allows_everything, public_grant, attaches_admin_policy, something_added,
+    deleted, unmanaged)}
 
 
 # ---------------------------------------------------------------- words for humans
@@ -122,6 +153,10 @@ def describe(change: Change) -> str:
             isinstance(item, dict) for item in change.before + change.after):
         return "; ".join([f"added {item}" for item in added(change.before, change.after)]
                          + [f"removed {item}" for item in added(change.after, change.before)])
+    if change.attribute == "replication_configuration" and change.after:
+        places = sorted({place.get("bucket", "?") for item in as_list(change.after) for rule in as_list(item.get("rules"))
+                         for place in as_list(rule.get("destination"))})
+        return f"new files are copied to {', '.join(places) or 'another place'}"
     if change.attribute == "grant":
         return "; ".join(f"added {'+'.join(g['permissions'])} for {g['uri'].rsplit('/', 1)[-1] or g['id'][:12]}"
                          for g in added(change.before, change.after)) or "a grant was removed"
@@ -131,19 +166,20 @@ def describe(change: Change) -> str:
 def _network_rule(entry: dict, way: str) -> str:
     ports = "all ports" if entry.get("protocol") == "-1" else f"{entry['protocol']} {entry['from_port']}" + (
         f"-{entry['to_port']}" if entry["to_port"] != entry["from_port"] else "")
-    peers = as_list(entry.get("cidr_blocks")) + as_list(entry.get("ipv6_cidr_blocks")) + as_list(entry.get("security_groups"))
-    return f"{ports} {way} {', '.join(peers) or 'itself'}"
+    peers = [peer for name in ("cidr_blocks", "ipv6_cidr_blocks", "security_groups", "prefix_list_ids") for peer in as_list(entry.get(name))]
+    return f"{ports} {way} {', '.join(peers + ['the group itself'] * bool(entry.get('self'))) or 'nobody'}"
 
 
 def _statement(statement: dict) -> str:
-    text = f"{statement.get('Effect')} {', '.join(as_list(statement.get('Action') or statement.get('NotAction')))}"
+    actions = ", ".join(as_list(statement.get("Action"))) or f"everything except {', '.join(as_list(statement.get('NotAction')))}"
+    text = f"{statement.get('Effect')} {actions}"
     if resources := as_list(statement.get("Resource")):
         text += f" on {', '.join(r.replace('arn:aws:s3:::', '') for r in resources)}"
     principal = statement.get("Principal")
     if principal:
         names = principal.values() if isinstance(principal, dict) else [principal]
         text += f" for {', '.join('anyone' if n == '*' else n for value in names for n in as_list(value))}"
-    return text
+    return text + (f", if {json.dumps(statement['Condition'])}" if statement.get("Condition") else "")
 
 
 def _leaves(before: Any, after: Any, path: str = "") -> list[str]:
@@ -161,25 +197,36 @@ def _leaves(before: Any, after: Any, path: str = "") -> list[str]:
 
 # ---------------------------------------------------------------- choosing the rule
 
+def rule_finding(rule: dict, change: Change) -> dict:
+    return {"rule": rule["id"], "title": rule["title"], "severity": rule["severity"], "reason": rule["reason"],
+            "technique": rule.get("technique", ""), "resource": change.address, "attribute": change.attribute,
+            "kind": change.kind, "change": describe(change), "before": change.before, "after": change.after}
+
+
 class Rules:
     def __init__(self, path: Path):
         content = read_rules(path)
         self.rules, self.echoes = content["rules"], content.get("echoes", {})
+        self.filled_by_aws = set(content.get("filled_by_aws", []))
         for rule in self.rules:
             if rule["severity"] not in SEVERITIES or rule.get("test", "deleted") not in TESTS:
                 raise DriftGuardError(f"{path.name}: rule {rule['id']} has an unknown severity or test")
 
+    @staticmethod
+    def matches(rule: dict, change: Change) -> bool:
+        return bool({"*", change.type} & set(rule["types"]) and {"*", change.attribute} & set(rule["attributes"])
+                    and ("test" not in rule or TESTS[rule["test"]](change, rule)))
+
+    def critical_value(self, change: Change) -> dict | None:
+        """A value that is not allowed in the code either. Used for the final plan, before a deployment."""
+        return next((rule_finding(rule, change) for rule in self.rules
+                     if rule.get("also_in_code") and self.matches(rule, change)), None)
+
     def judge(self, change: Change) -> dict:
         """First rule that matches, as a finding."""
         for rule in self.rules:
-            if not ({"*", change.type} & set(rule["types"]) and {"*", change.attribute} & set(rule["attributes"])):
-                continue
-            if "test" in rule and not TESTS[rule["test"]](change, rule):
-                continue
-            return {"rule": rule["id"], "title": rule["title"], "severity": rule["severity"],
-                    "reason": rule["reason"], "technique": rule.get("technique", ""),
-                    "resource": change.address, "attribute": change.attribute, "kind": change.kind,
-                    "change": describe(change), "before": change.before, "after": change.after}
+            if self.matches(rule, change):
+                return rule_finding(rule, change)
         raise DriftGuardError(f"No rule for {change.address}. Keep DG-ANY-02 at the end of severity.yml.")
 
     def findings(self, changes: list[Change]) -> list[dict]:

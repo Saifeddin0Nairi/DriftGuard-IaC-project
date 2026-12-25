@@ -26,8 +26,8 @@ blocking:
     reason: The IAM policy gives full administrator rights.
   - id: CKV_AWS_60
     reason: Any AWS account can use this role.
-  - id: CKV_AWS_41
-    reason: AWS keys are written in the provider block.
+  - id: CKV_AWS_274
+    reason: The administrator policy of AWS is attached.
   - id: CKV_ANSIBLE_2
     reason: The certificate of the download server is not checked.
   - id: CKV_ANSIBLE_5

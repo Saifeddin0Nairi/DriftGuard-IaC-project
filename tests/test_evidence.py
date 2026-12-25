@@ -39,5 +39,5 @@ def test_a_file_outside_the_index_is_found(folder):
 
 
 def test_long_output_is_split():
-    pages = evidence.split_output("command", "\n".join(str(n) for n in range(100)))
-    assert len(pages) == 3 and sum(map(len, pages)) == 100
+    pages = evidence.split_output("command", "\n".join(str(n) for n in range(140)))
+    assert len(pages) == 3 and sum(map(len, pages)) == 140
