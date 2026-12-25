@@ -31,7 +31,7 @@ def up() -> int:
 
     compose("up", "-d", "--wait", "elasticsearch")
     compose("up", "-d", "kibana")
-    lines = events_file(load_settings()).read_text("utf-8").splitlines()
+    lines = [line for line in events_file(load_settings()).read_text("utf-8").split("\n") if line]
     requests.delete(f"{ELASTIC}/_data_stream/{STREAM}", timeout=30)  # our own stream: start again from zero
     body = "".join('{"create":{}}\n' + line + "\n" for line in lines)
     reply = requests.post(f"{ELASTIC}/{STREAM}/_bulk?refresh=true", data=body.encode(), timeout=60,

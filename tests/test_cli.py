@@ -76,3 +76,26 @@ def test_the_output_fits_in_100_columns(drift, settings, capsys):
     cli.print_scan({"target": "lab", "seconds": 1.0, "blocking": [problem], "secrets": [], "reported": [problem] * 40,
                     "passed": [], "files": []})
     assert max(map(len, capsys.readouterr().out.splitlines())) <= 100
+
+
+def test_long_paths_and_messages_fit_too(run, settings, drift, capsys, monkeypatch):
+    """One long path made the whole table unreadable: one letter per line."""
+    path = "environments/production/eu-west-3/modules/database/postgresql/main.tf"
+    problem = {"check": "gitleaks:password-in-clear-text", "file": path, "line": 12, "reason": "Secret in the code. Remove and replace it.", "resource": "secret"}
+    late = {"check": "DG-PLAN-01", "file": path, "line": 1, "resource": "aws_security_group." + "x" * 60}
+    cli.print_scan({"target": "a/" * 80, "seconds": 1.0, "blocking": [], "secrets": [problem], "reported": [late], "passed": [],
+                    "files": [settings.data / ("scan-" + "y" * 50 + end) for end in (".json", ".junit.xml")]})
+    table = capsys.readouterr().out
+    assert "postgresql/main.tf:12" in table and "Secret in the code." in table and "Not visible in the code" in table
+    drift.detail = "The code and the lab are different. " * 6
+    drift.findings[0]["resource"] = "aws_security_group." + "very_long_name_" * 8
+    incident, new = Incidents(settings).update(drift)
+    incident["ticket"] = {"error": "n8n does not answer\n" + "and more " * 20}
+    cli.print_check(drift, incident, new)
+
+    def fail(args, settings):
+        raise DriftGuardError("REFUSED: " + "a long explanation " * 20 + "\n    aws_x.y: " + "z " * 80)
+    monkeypatch.setattr(cli, "command_scan", fail)
+    run("scan")
+    done = capsys.readouterr()
+    assert max(map(len, (table + done.out + done.err).splitlines())) <= 100

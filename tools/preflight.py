@@ -46,13 +46,18 @@ def memory() -> str:
 
 
 def main() -> int:
-    from driftguard.settings import load_settings
+    from driftguard.settings import DriftGuardError, load_settings, private_channel
 
     settings = load_settings()
     n8n = settings.n8n_url or "http://127.0.0.1:5678"
     docker = answer(["docker", "version", "--format", "{{.Server.Version}}"])
     alive = http(f"{n8n}/healthz") == 200
-    key = http(f"{n8n}/api/v1/workflows?limit=1", {"X-N8N-API-KEY": settings.n8n_api_key}) if alive else 0
+    key, problem = 0, ""
+    try:
+        if alive:  # the key only travels with HTTPS, or inside this computer
+            key = http(f"{private_channel(n8n)}/api/v1/workflows?limit=1", {"X-N8N-API-KEY": settings.n8n_api_key})
+    except DriftGuardError as error:
+        problem = str(error).splitlines()[0]
     rows = [
         ("System", True, f"{platform.system()} {platform.release()} build {platform.version()}"),
         ("Memory", True, memory()),
@@ -64,7 +69,7 @@ def main() -> int:
         ("Docker", bool(docker), docker or "does not answer: the lab uses the Python version of Moto"),
         ("n8n", alive, n8n if alive else f"{n8n} does not answer"),
         ("n8n API key", key == 200, "accepted" if key == 200 else (
-            "missing in .env" if not settings.n8n_api_key else f"refused (HTTP {key})")),
+            problem or ("missing in .env" if not settings.n8n_api_key else f"refused (HTTP {key})"))),
     ]
     print(f"{'CHECK':<15}{'RESULT':<9}DETAIL")
     for name, good, detail in rows:

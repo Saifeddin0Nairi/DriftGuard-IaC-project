@@ -14,7 +14,7 @@ IMAGE = "python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e6
 STEPS = r"""
 set -e
 export PIP_ROOT_USER_ACTION=ignore PIP_DISABLE_PIP_VERSION_CHECK=1 ANSIBLE_NOCOLOR=1 NO_COLOR=1 PYTHONWARNINGS=ignore
-pip install -q ansible-core==2.22.1 ansible-lint==26.11.1
+pip install -q --require-hashes -r /requirements/ansible.lock
 mkdir /work && cp /playbook/hardening.yml /work && cd /work
 printf '[lab]\nserver1 ansible_connection=local ansible_python_interpreter=/usr/local/bin/python\n' > hosts
 ansible-lint --offline --profile production hardening.yml > lint.txt 2>&1 & lint=$!   # at the same time as the run
@@ -37,6 +37,7 @@ echo; echo "PASSED: the playbook is clean, it works, and the second run changes 
 def main() -> int:
     return subprocess.run(["docker", "run", "--rm", "--name", "driftguard-ansible-test",
                            "-v", f"{ROOT / 'lab' / 'ansible'}:/playbook:ro",
+                           "-v", f"{ROOT / 'requirements'}:/requirements:ro",  # the exact versions, with their hashes
                            "-v", "driftguard-pip-cache:/root/.cache/pip",  # downloads are kept for the next run
                            IMAGE, "bash", "-c", STEPS]).returncode
 

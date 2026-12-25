@@ -41,18 +41,34 @@ def require_local(url: str) -> str:
     """Return the address if it is local. Stop everything if it is not."""
     if not LOCAL_ENDPOINT.fullmatch(url or ""):
         raise UnsafeEndpoint(
-            f"REFUSED: the AWS endpoint is {url or 'not set'}. DriftGuard only works with an "
-            "emulator on this computer, for example http://127.0.0.1:5000. Nothing was done.")
+            f"REFUSED: the AWS endpoint is {url or 'not set'}.\nDriftGuard only works with an "
+            "emulator on this computer, for example http://127.0.0.1:5000.\nNothing was done.")
     return url
 
 
 def private_channel(url: str) -> str:
     """A secret only travels with HTTPS, or inside this computer."""
     address = urlsplit(url)
-    if address.scheme != "https" and address.hostname not in ("127.0.0.1", "localhost"):
-        raise DriftGuardError(f"REFUSED: a secret would travel without HTTPS to {address.hostname}. Use HTTPS, or a port "
-                              "forwarded to 127.0.0.1.")
+    if "\\" in url or "@" in address.netloc:  # two programs can read such an address in two ways
+        raise DriftGuardError("REFUSED: the address of a server may not contain \\ or @")
+    if address.scheme != "https" and (address.scheme != "http" or address.hostname not in ("127.0.0.1", "localhost")):
+        raise DriftGuardError(f"REFUSED: a secret would travel without HTTPS to {address.hostname}.\n"
+                              "Use HTTPS, or a port forwarded to 127.0.0.1.")
     return url
+
+
+def find_program(name: str, root: Path = ROOT) -> str | None:
+    """Full path of a tool: first .tools/bin, then the folders of PATH.
+
+    shutil.which() is not used: on Windows it looks in the current folder first. A gitleaks.exe
+    in the code that somebody scans would then run instead of the real one.
+    """
+    ending = ".exe" if os.name == "nt" else ""
+    for folder in (root / ".tools" / "bin", *map(Path, os.environ.get("PATH", "").split(os.pathsep))):
+        file = folder / (name + ending)
+        if folder.is_absolute() and file.is_file() and os.access(file, os.X_OK):
+            return str(file)
+    return None
 
 
 def read_rules(path: Path) -> dict:
@@ -104,14 +120,14 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    """Environment variables win over the .env file."""
+    """Environment variables win over the .env file, also when they are empty: this switches a service off."""
     os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1,localhost"  # never ask a proxy for local addresses
-    values = {**read_env_file(ROOT / ".env"), **{k: v for k, v in os.environ.items() if v}}
+    values = {**read_env_file(ROOT / ".env"), **os.environ}
     n8n = values.get("N8N_URL", "").rstrip("/")
     webhook = values.get("DRIFTGUARD_WEBHOOK_URL") or (f"{n8n}/webhook/driftguard-alert" if n8n else "")
     return Settings(
-        data=Path(values.get("DRIFTGUARD_DATA", ROOT / "data")).resolve(),
-        endpoint=values.get("DRIFTGUARD_AWS_ENDPOINT", "http://127.0.0.1:5000"),
+        data=Path(values.get("DRIFTGUARD_DATA") or ROOT / "data").resolve(),
+        endpoint=values.get("DRIFTGUARD_AWS_ENDPOINT") or "http://127.0.0.1:5000",
         n8n_url=n8n,
         n8n_api_key=values.get("N8N_API_KEY", ""),
         webhook_url=webhook,

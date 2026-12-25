@@ -23,7 +23,8 @@ flowchart LR
    - `execution:read`
 2. Write the address and the key in `.env` (see `.env.example`). An address without HTTPS is refused if it is not on
    this computer.
-3. Run `driftguard soar install`.
+3. Run `driftguard soar install`. Run it again after a new version: it replaces the workflow, so keep your own nodes in a
+   copy with another name.
 
 The alerts do not use this key: they use the secret of the webhook. The key is only needed for the installation and for
 `driftguard soar show`, so it can have a short life.

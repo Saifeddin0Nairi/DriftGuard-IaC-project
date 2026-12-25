@@ -89,6 +89,35 @@ def test_no_repair_when_the_lab_changed_after_the_approval(settings, drift, monk
     assert applied == []
 
 
+def test_a_crash_leaves_no_half_incident(settings, drift, monkeypatch):
+    """write_text() empties the file first. A computer that stopped at this moment left an empty incident."""
+    book = Incidents(settings)
+    incident, _ = book.update(drift)
+    monkeypatch.setattr("pathlib.Path.replace", lambda *args: (_ for _ in ()).throw(KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        book.save({**incident, "status": "new"})
+    assert book.get("INC-0001")["status"] == "waiting for approval" and len(book.all()) == 1
+
+
+def test_a_damaged_incident_is_a_clear_error(settings, drift):
+    book = Incidents(settings)
+    book.update(drift)
+    (book.folder / "INC-0001.json").write_text("")
+    with pytest.raises(DriftGuardError, match="INC-0001.json is damaged"):
+        book.unresolved()
+
+
+def test_manual_work_can_be_approved_when_the_code_can_do_it(settings, drift):
+    book = Incidents(settings)
+    incident, _ = book.update(drift)
+    book.move(incident, "needs manual work", "x", "y")
+    book.update(replace(drift, findings=[finding(repairable=False)]))
+    with pytest.raises(DriftGuardError, match="cannot be approved"):
+        book.approve("INC-0001", "Saif")
+    book.update(drift)  # the same change, but now Terraform has code for it
+    assert book.approve("INC-0001", "Saif")["status"] == "approved"
+
+
 def test_only_a_waiting_incident_can_be_approved(settings, drift):
     book = Incidents(settings)
     incident, _ = book.update(drift)

@@ -40,7 +40,7 @@ class Check:
 
 def fingerprint(findings: list[dict]) -> str:
     """Same changes, same fingerprint. An approval is valid for one fingerprint only."""
-    facts = sorted(json.dumps([f["resource"], f["attribute"], f["kind"], f["after"]], sort_keys=True) for f in findings)
+    facts = sorted(json.dumps([f["resource"], f["attribute"], f["kind"], f["after"], f.get("content")], sort_keys=True) for f in findings)
     return hashlib.sha256("\n".join(facts).encode()).hexdigest()
 
 
@@ -75,18 +75,41 @@ def only_filled(before, after) -> bool:
     return False
 
 
+OWN_NAME = {"aws_iam_role": "name", "aws_iam_user": "name", "aws_security_group": "id"}
+
+
+def owner_of(kind: str, values: dict) -> str:
+    """The bucket, role or group that a resource describes. aws_s3_bucket_policy belongs to its bucket."""
+    names = (OWN_NAME.get(kind), "bucket", "role", "role_name", "security_group_id")
+    return next((str(values[name]) for name in names if name and values.get(name)), "")
+
+
+def has_true(value) -> bool:
+    """Terraform marks sensitive or unknown parts with "true", at any depth."""
+    if isinstance(value, (dict, list)):
+        return any(map(has_true, value.values() if isinstance(value, dict) else value))
+    return value is True
+
+
 def changes_in(entries: list[dict]) -> list[Change]:
     """Read resource_drift, or resource_changes, of "terraform show -json"."""
     changes = []
     for entry in entries:
-        before, after = entry["change"]["before"] or {}, entry["change"]["after"]
-        actions = entry["change"]["actions"]
+        change, actions = entry["change"], entry["change"]["actions"]
+        if entry.get("mode") == "data" or actions == ["no-op"]:
+            continue
+        address, kind, before, after = entry["address"], entry["type"], change["before"] or {}, change["after"] or {}
+        owner = owner_of(kind, {**after, **before})
+        secret = {key for part in ("before_sensitive", "after_sensitive") if isinstance(change.get(part), dict)
+                  for key, value in change[part].items() if has_true(value)}
         if "delete" in actions:
-            changes.append(Change(entry["address"], entry["type"], "*", "deleted", before, None))
+            changes.append(Change(address, kind, "*", "deleted", before, None, owner))
         elif actions == ["create"]:
-            changes.append(Change(entry["address"], entry["type"], "*", "created", None, after))
-        elif actions != ["no-op"]:
-            changes += [Change(entry["address"], entry["type"], key, "changed", before.get(key), after.get(key))
+            changes.append(Change(address, kind, "*", "created", None, after, owner))
+        elif actions == ["forget"]:  # a "removed" block: Terraform lets it go, but it still exists
+            changes.append(Change(address, kind, "*", "forgotten", before, None, owner))
+        else:
+            changes += [Change(address, kind, key, "changed", before.get(key), after.get(key), owner, key in secret)
                         for key in sorted({*before, *after}) if not same(before.get(key), after.get(key))]
     return changes
 
@@ -103,12 +126,13 @@ def find_work(terraform: Terraform) -> list[Change]:
     return changes_in(terraform.show(file).get("resource_changes", [])) if changed else []
 
 
-def with_unresolved(drift: list[Change], state: dict[str, dict], unresolved: list[dict]) -> list[Change]:
+def with_unresolved(drift: list[Change], state: dict[str, dict], unresolved: list[dict], work: list[Change] = ()) -> list[Change]:
     """Add the changes that a repair could not undo, and drop them once they are really undone.
 
     During a repair Terraform saves the current values in its state. If it has no code for a
     setting, it then believes that the bad value is normal. DriftGuard compares with the value
-    from before the incident, so the change cannot disappear like this.
+    from before the incident, so the change cannot disappear like this. The same for a deleted
+    resource: after a repair that failed, Terraform does not remember it any more.
     """
     old = {(item["address"], item["attribute"]): item for item in unresolved if item["attribute"] != "*"}
     result = [change for change in drift if (change.address, change.attribute) not in old]
@@ -117,8 +141,11 @@ def with_unresolved(drift: list[Change], state: dict[str, dict], unresolved: lis
         if item["address"] in state:
             current = values.get(key, state[item["address"]]["values"].get(item["attribute"]))
             if not same(current, item["before"]):
-                result.append(Change(item["address"], item["type"], item["attribute"], "changed", item["before"], current))
-    return result
+                result.append(Change(item["address"], item["type"], item["attribute"], "changed", item["before"], current,
+                                     owner_of(item["type"], state[item["address"]]["values"])))
+    missing = {change.address for change in work if change.kind == "created"} - {change.address for change in drift}
+    return result + [Change(item["address"], item["type"], "*", "deleted", item["before"], None, owner_of(item["type"], item["before"]))
+                     for item in unresolved if item["attribute"] == "*" and item["address"] in missing]
 
 
 def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
@@ -131,7 +158,8 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
     terraform = Terraform(settings)
     if not emulator_answers(settings):
         return answer(LAB_DOWN, f"Nothing answers on {settings.endpoint}. Start it with: driftguard lab up")
-    state, real = terraform.resources(), real_resources(settings)
+    state = terraform.resources()
+    real = real_resources(settings, state)
     if nothing_left(state, real) and not same_emulator(settings, real):
         return answer(LAB_DOWN, "The emulator restarted and is empty. Deploy again with: driftguard deploy", restarted=True)
 
@@ -139,7 +167,7 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
     with ThreadPoolExecutor() as pool:  # both plans only read, so they can run at the same time
         drift_job, work_job = pool.submit(find_drift, terraform), pool.submit(find_work, terraform)
         drift, work = drift_job.result(), work_job.result()
-    drift = with_unresolved(drift, state, list(unresolved))
+    drift = with_unresolved(drift, state, list(unresolved), work)
     manual = drift + unmanaged(state, real)
 
     rules = Rules(settings.root / "rules" / "severity.yml")
@@ -147,8 +175,8 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
     for finding in findings:
         finding["repairable"] = _repairable(finding, work, rules)
     pending = sorted({change.address for change in work} - {change.address for change in drift})
-    restore = [{"address": change.address, "type": change.type, "attribute": change.attribute, "before": change.before}
-               for change in drift]
+    restore = [{"address": change.address, "type": change.type, "attribute": change.attribute, "before": change.before,
+                "after": change.after} for change in drift]
     if findings:
         interrupted = (settings.data / "deployment-unfinished").exists()
         return answer(DRIFT, "The last deployment was interrupted, so some changes can be false alerts. "

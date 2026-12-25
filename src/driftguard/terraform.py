@@ -4,11 +4,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
+import re
 import subprocess
 from pathlib import Path
 
-from .settings import DEAD_PROXY, FAKE_CREDENTIALS, DriftGuardError, Settings, require_local
+from .hcl import read_blocks
+from .local_only import check_code, check_plan
+from .settings import DEAD_PROXY, FAKE_CREDENTIALS, DriftGuardError, Settings, find_program, require_local
 
 
 def safe_environment(settings: Settings, online: bool = False) -> dict[str, str]:
@@ -39,15 +41,17 @@ def safe_environment(settings: Settings, online: bool = False) -> dict[str, str]
 
 
 class Terraform:
+    _read: dict[tuple, dict] = {}  # plans that were already read, for the whole program: "terraform show" takes seconds
+
     def __init__(self, settings: Settings):
         require_local(settings.endpoint)
         self.settings = settings
         self.state_file = settings.data / "terraform.tfstate"
         self.plans = settings.data / "plans"
+        self.applied = 0
 
     def _run(self, *args: str, allowed: tuple[int, ...] = (0,), online: bool = False) -> subprocess.CompletedProcess:
-        program = shutil.which("terraform", path=os.pathsep.join(
-            [str(self.settings.root / ".tools" / "bin"), os.environ.get("PATH", "")]))
+        program = find_program("terraform", self.settings.root)
         if not program:
             raise DriftGuardError("terraform is not installed. Run: python tools/bootstrap.py")
         try:
@@ -60,9 +64,11 @@ class Terraform:
         return done
 
     def init(self) -> None:
-        """Prepare the working folder. Skipped when the provider and the state path did not change."""
+        """Check the code, then prepare the working folder. Terraform starts only when something changed."""
+        check_code(self.settings.code)
         sources = [self.settings.code / ".terraform.lock.hcl", self.settings.code / "providers.tf"]
-        wanted = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + str(self.state_file).encode()).hexdigest()
+        modules = [(str(file), block.labels, block.arguments) for file, block in read_blocks(self.settings.code) if block.kind == "module"]
+        wanted = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + f"{self.state_file}{modules}".encode()).hexdigest()
         marker = self.settings.data / ".terraform" / "driftguard-init"
         if marker.exists() and marker.read_text() == wanted:
             return
@@ -82,11 +88,25 @@ class Terraform:
 
     def show(self, file: Path | None = None) -> dict:
         """JSON of a plan file, or of the current state."""
-        return json.loads(self._run("show", "-json", *([str(file)] if file else [])).stdout)
+        if not file:
+            return json.loads(self._run("show", "-json").stdout)
+        key = (str(file), Path(file).stat().st_mtime_ns)
+        if key not in self._read:
+            self._read[key] = json.loads(self._run("show", "-json", str(file)).stdout)
+        return self._read[key]
 
     def apply(self, file: Path) -> None:
         """Apply a saved plan: exactly what was checked, nothing more."""
+        check_plan(self.show(file))
+        self.applied += 1  # also when it fails: a part can exist
         self._run("apply", "-no-color", str(file))
+
+    def needs(self) -> dict[str, set[str]]:
+        """Which resource needs which other ones. Terraform follows variables, locals and modules for this."""
+        found: dict[str, set[str]] = {}
+        for one, other in re.findall(r'^\s*"([^"]+)" -> "([^"]+)"', self._run("graph").stdout, re.M):
+            found.setdefault(one, set()).add(other)
+        return found
 
     def destroy(self) -> None:
         self.init()
@@ -101,7 +121,7 @@ class Terraform:
             if item["mode"] == "managed":
                 for instance in item["instances"]:
                     module = f"{item['module']}." if item.get("module") else ""
-                    index = f"[{json.dumps(instance['index_key'])}]" if "index_key" in instance else ""
+                    index = f"[{json.dumps(instance['index_key'], ensure_ascii=False)}]" if "index_key" in instance else ""
                     found[f"{module}{item['type']}.{item['name']}{index}"] = {
                         "type": item["type"], "values": instance["attributes"]}
         return found

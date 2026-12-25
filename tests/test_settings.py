@@ -1,11 +1,13 @@
 """The lock: DriftGuard must never work with a real AWS account."""
+import os
 import re
 from dataclasses import replace
 
 import pytest
 
 from driftguard.lock import only_one
-from driftguard.settings import ROOT, DriftGuardError, UnsafeEndpoint, load_settings, read_env_file, read_rules, require_local
+from driftguard.settings import (ROOT, DriftGuardError, UnsafeEndpoint, find_program, load_settings, private_channel, read_env_file,
+                                 read_rules, require_local)
 from driftguard.terraform import Terraform, safe_environment
 
 
@@ -87,6 +89,41 @@ def test_settings_from_the_environment(monkeypatch):
     assert found.webhook_url == "http://127.0.0.1:5678/webhook/driftguard-alert"
     assert found.n8n_api_key == "environment"  # the environment wins over the file
     assert found.endpoint == "http://127.0.0.1:5000"
+
+
+def test_an_empty_variable_switches_a_service_off(monkeypatch):
+    monkeypatch.setattr("driftguard.settings.read_env_file", lambda path: {"DRIFTGUARD_VAULT_URL": "http://127.0.0.1:8201"})
+    monkeypatch.delenv("DRIFTGUARD_VAULT_URL", raising=False)
+    assert load_settings().vault_url == "http://127.0.0.1:8201"
+    for name in ("DRIFTGUARD_VAULT_URL", "DRIFTGUARD_DATA", "DRIFTGUARD_AWS_ENDPOINT"):
+        monkeypatch.setenv(name, "")
+    found = load_settings()
+    assert (found.vault_url, found.data, found.endpoint) == ("", ROOT / "data", "http://127.0.0.1:5000")
+
+
+@pytest.mark.parametrize("url", ["https://n8n.example", "http://127.0.0.1:5678", "http://localhost"])
+def test_private_channels(url):
+    assert private_channel(url) == url
+
+
+@pytest.mark.parametrize("url", ["http://n8n.example", "http://127.0.0.1.evil.example", "http://127.0.0.1@evil.example", "https://a\\@b", "", "ftp://127.0.0.1"])
+def test_channels_that_are_not_private(url):
+    with pytest.raises(DriftGuardError, match="REFUSED"):
+        private_channel(url)
+
+
+def test_a_program_in_the_current_folder_is_never_used(tmp_path, monkeypatch):
+    """Windows looks in the current folder first. A gitleaks.exe in the scanned code would run."""
+    ending = ".exe" if os.name == "nt" else ""
+    for folder in ("here", "installed"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / f"small-tool{ending}").write_text("x")
+        (tmp_path / folder / f"small-tool{ending}").chmod(0o755)
+    monkeypatch.chdir(tmp_path / "here")
+    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", str(tmp_path / "installed")]))
+    assert find_program("small-tool", tmp_path) == str(tmp_path / "installed" / f"small-tool{ending}")
+    monkeypatch.setenv("PATH", "")
+    assert find_program("small-tool", tmp_path) is None
 
 
 def test_the_provider_has_fake_keys_and_the_lab_has_a_closed_default_group():

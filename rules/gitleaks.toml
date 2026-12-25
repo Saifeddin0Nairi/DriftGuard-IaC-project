@@ -6,14 +6,28 @@ title = "DriftGuard"
 useDefault = true
 
 # The default rules know the form of keys and tokens. They do not see a simple password,
-# so this rule looks at the name: db_password = "...", ansible_password=..., and so on.
+# so these rules look at the name: db_password = "...", ansible_become_pass: ..., and so on.
+# The quotes belong to the secret: Gitleaks ignores every secret that starts with "true".
 [[rules]]
 id = "password-in-clear-text"
 description = "Password written in clear text"
-regex = '''(?i)\b[\w.-]*(?:password|passwd|passphrase)["']?\s*[:=]\s*["']?([^\s"'`${}<>|,;()\[\]]{6,})'''
+regex = '''(?i)(?:\b|_)(?:[\w.-]*(?:password|passwd|passphrase)|[\w.-]*[_.-](?:pass|pwd)|pass|pwd)["']?\s*[:=]\s*("[^"\n]{4,}"|'[^'\n]{4,}'|[^\s"'`<>,;()\[\]]{6,})'''
 secretGroup = 1
-keywords = ["password", "passwd", "passphrase"]
+keywords = ["pass", "pwd"]
 
   [[rules.allowlists]]
-  description = "A reference to a variable is not a password"
-  regexes = ['''(?i)^(?:var|local|data|module|random_password)\.''']
+  description = "A reference, an encrypted value or a normal word is not a password"
+  regexes = [
+    '''^["']?\$\{[^}]*\}["']?$''',
+    '''^["']?\{\{.*\}\}["']?$''',
+    '''^!vault\b''',
+    '''^[a-z_][a-z0-9_]*(?:\[[^\]]*\])?(?:\.[a-z_][a-z0-9_]*(?:\[[^\]]*\])?)+$''',
+    '''(?i)^["']?(?:true|false|null|none|yes|no|on_create|always|prompt|unchanged|disabled|enabled|required|optional|sensitive)["']?$''',
+  ]
+
+[[rules]]
+id = "password-in-a-variable"
+description = "Password as the default value of a variable"
+regex = '''(?is)\bvariable\s+"?[\w-]*(?:password|passwd|passphrase|_pass|_pwd|secret|token)[\w-]*"?\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?\bdefault\s*=\s*("[^"\n]{4,}")'''
+secretGroup = 1
+keywords = ["variable"]

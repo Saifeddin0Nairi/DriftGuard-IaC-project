@@ -100,8 +100,8 @@ DriftGuard refuses real accounts today, on purpose. Step 3 needs a change in the
 
 ## Costs and limits
 
-- **Licences.** The lab uses tools that can be downloaded for free. Before commercial use, check the licences of
-  Terraform and n8n, which are not classic open-source licences.
+- **Licences.** The lab uses tools that can be downloaded for free, but they are not all open source. Before commercial
+  use, check the licence of each one, above all Terraform, Vault, n8n, Elasticsearch and Kibana.
 - **Work.** The largest cost is time: writing existing resources as code, choosing the rules with the teams, and
   answering the alerts.
 - **Running.** One small server for the checks, plus the SOC tool that the company already has.

@@ -1,6 +1,6 @@
 {
   "comment": "Pinned tools. Each SHA-256 comes from the checksum file (or release digest) published by the project itself.",
-  "python": "3.13",
+  "python": "3.13.18",
   "tools": {
     "uv": {
       "version": "0.14.0",

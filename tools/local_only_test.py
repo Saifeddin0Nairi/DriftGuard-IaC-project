@@ -1,4 +1,4 @@
-"""Prove that DriftGuard cannot touch a real AWS account: three locks, and the real traffic.
+"""Prove that DriftGuard cannot touch a real AWS account: four locks, and the real traffic.
 
 The lab must be deployed before: driftguard lab up, driftguard deploy
 """
@@ -22,8 +22,16 @@ def run(*command: str, **more) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
+LEAVE = {  # code that tries to leave the lab by itself
+    "a second provider with a real profile": 'provider "aws" {\n  alias   = "real"\n  profile = "default"\n}\n',
+    "a program that starts at the deployment": 'resource "terraform_data" "x" {\n  provisioner "local-exec" {\n    command = "aws s3 ls"\n  }\n}\n',
+    "a state in another cloud": 'terraform {\n  backend "s3" {}\n}\n',
+    "a module from the internet": 'module "x" {\n  source = "terraform-aws-modules/vpc/aws"\n}\n',
+}
+
+
 def main() -> int:
-    from driftguard.settings import load_settings
+    from driftguard.settings import DriftGuardError, Settings, load_settings
     from driftguard.terraform import Terraform, safe_environment
 
     good = True
@@ -44,7 +52,7 @@ def main() -> int:
     good &= refused
     print(f"   terraform plan          exit {done.returncode}  {'REFUSED by the rule in variables.tf' if refused else 'NOT refused'}")
 
-    print("\n3. Every host that Terraform contacts during a normal check")
+    print("\n3. Every host that the AWS provider contacts during a normal check")
     log = settings.data / "traffic.log"
     log.unlink(missing_ok=True)
     os.environ.update(TF_LOG_PROVIDER="DEBUG", TF_LOG_PATH=str(log))
@@ -71,6 +79,26 @@ def main() -> int:
     good &= stopped and provider.exists() is False
     print(f"   terraform plan          exit {done.returncode}  "
           f"{f'STOPPED on this computer after {time.perf_counter() - clock:.0f} s, nothing left it' if stopped else 'NOT stopped'}")
+
+    print("\n5. Code that tries to leave the lab by itself")
+    for name, text in LEAVE.items():
+        folder = settings.data / "tmp" / "leave"
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(settings.code, folder)
+        (folder / "extra.tf").write_text(text, "utf-8")
+
+        class Copy(Settings):
+            code = property(lambda self: folder)
+        terraform, started = Terraform(Copy(**vars(settings))), []
+        terraform._run = lambda *args, **more: started.append(args)
+        try:
+            terraform.plan("normal")
+            refused = False
+        except DriftGuardError as error:
+            refused = "REFUSED" in str(error) and not started
+        shutil.rmtree(folder)
+        good &= refused
+        print(f"   {name:<42}{'REFUSED before Terraform started' if refused else 'NOT refused'}")
     print(f"\n{'PASSED: real AWS addresses are refused, and all the traffic stays on this computer' if good else 'FAILED'}")
     return 0 if good else 1
 

@@ -2,28 +2,29 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from urllib.parse import urlsplit
 
 from .inventory import emulator_answers
-from .settings import DriftGuardError, Settings, require_local
+from .settings import DriftGuardError, Settings, find_program, require_local
 
 
 def docker_answers() -> bool:
-    if not shutil.which("docker"):
+    docker = find_program("docker")
+    if not docker:
         return False
     try:
-        return subprocess.run(["docker", "version"], capture_output=True, timeout=20).returncode == 0
+        return subprocess.run([docker, "version"], capture_output=True, timeout=20).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 
 
 def compose(settings: Settings, *args: str) -> None:
-    if not shutil.which("docker"):
+    docker = find_program("docker")
+    if not docker:
         raise DriftGuardError("Docker is not installed. If the emulator runs in a window, stop it there with Ctrl+C.")
     env = {**os.environ, "MOTO_PORT": str(urlsplit(require_local(settings.endpoint)).port)}
-    done = subprocess.run(["docker", "compose", "--project-directory", str(settings.root), *args],
+    done = subprocess.run([docker, "compose", "--project-directory", str(settings.root), *args],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if done.returncode != 0:
         raise DriftGuardError(f"docker compose failed:\n{done.stderr.strip()[-800:]}")
@@ -45,4 +46,6 @@ def up(settings: Settings, engine: str) -> str:
 
 def down(settings: Settings) -> str:
     compose(settings, "rm", "--stop", "--force", "moto")
+    if emulator_answers(settings):
+        raise DriftGuardError(f"An emulator still answers on {settings.endpoint}, but not from Docker.\nStop it in its window with Ctrl+C.")
     return "The emulator is stopped. Everything it contained is gone."

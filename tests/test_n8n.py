@@ -79,6 +79,22 @@ def test_wrong_or_missing_key(api):
         n8n.install(replace(api.settings, n8n_api_key=""))
 
 
+@pytest.mark.parametrize("code, message", [(302, "HTTP 302"), (200, "not JSON")])
+def test_the_key_never_follows_a_redirect(api, monkeypatch, code, message):
+    """requests keeps the header X-N8N-API-KEY when it follows a redirect to another computer."""
+    def handle(self):
+        api.calls.append(("GET", self.path, None))
+        self.send_response(code)
+        self.send_header("Location", api.settings.n8n_url + "/elsewhere")
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"xx")
+    monkeypatch.setattr(FakeApi, "do_GET", handle)
+    with pytest.raises(DriftGuardError, match=message):
+        n8n.N8n(api.settings).find("/workflows", "x")
+    assert len(api.calls) == 1
+
+
 def test_the_workflow_file_contains_no_credential_and_needs_a_secret():
     content = json.loads(n8n.WORKFLOW_FILE.read_text("utf-8"))
     assert content["name"].startswith("DriftGuard")

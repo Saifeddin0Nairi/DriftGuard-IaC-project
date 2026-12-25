@@ -31,13 +31,13 @@ flowchart LR
 
 ## Quick start
 
-You need Python 3.10 or newer, on Windows or Linux (x86-64). Docker is optional. The first command downloads about
-1 GB. On Windows, use a folder with a short path (less than 90 characters).
+You need Python 3.10 or newer, on Windows or Linux (x86-64), and about 2.5 GB of free disk for the tools. Docker is
+optional. On Windows, use a folder with a short path (less than 90 characters).
 
 ```
 python tools/bootstrap.py       # installs the pinned tools in .tools/, no admin rights
 python tools/story.py           # plays the whole story below, from zero (2 to 4 minutes)
-python tools/gate_attacks.py    # attacks the gate in 26 ways, every attack must be stopped (1 minute)
+python tools/gate_attacks.py    # attacks DriftGuard in 50 ways, every attack must be stopped (2 minutes)
 ```
 
 To use the commands one by one, first put them on the PATH of your terminal, then follow the story:
@@ -58,7 +58,8 @@ To use the commands one by one, first put them on the PATH of your terminal, the
 | Check again | `driftguard detect` | `CLEAN`, exit code 0 |
 
 If the team wants to keep a manual change, a human can accept it instead:
-`driftguard accept INC-0001 --reason "..."`. The change must then be written in the code.
+`driftguard accept INC-0001 --reason "..."`. The change must then be written in the code. Until then,
+`driftguard deploy` refuses to undo it.
 
 `driftguard watch --every 5m` repeats the check. `driftguard detect` has four possible answers: clean (0),
 drift (2), code not deployed (3), lab not running (4).
@@ -77,7 +78,7 @@ not promises for a real account.
 | Test | Result |
 |---|---|
 | Unsafe example | Blocked, 13 problems with their reason |
-| 26 attacks on the gate | All stopped. In the first version, 13 of them worked |
+| 50 attacks on the gate and on the deployment | All stopped. Many of them worked before two reviews of the code |
 | Leaked key in a temporary copy | Blocked, and the key is never printed |
 | Ten checks without any change | No false alert |
 | SSH opened to 0.0.0.0/0 by hand | Found, critical |
@@ -94,7 +95,7 @@ Every result has its command, output, exit code and image in the [evidence index
 | [`src/driftguard`](src/driftguard) | The tool: gate, detector, rules, incidents, repair, n8n client, dashboard |
 | [`lab`](lab) | The safe Terraform and Ansible code |
 | [`examples/unsafe`](examples/unsafe) | Unsafe code that the gate must block |
-| [`rules`](rules) | [`gate.yml`](rules/gate.yml): the 15 blocking checks. [`severity.yml`](rules/severity.yml): the 17 severity rules |
+| [`rules`](rules) | [`gate.yml`](rules/gate.yml): what blocks a deployment. [`severity.yml`](rules/severity.yml): 18 severity rules. Seven of them judge the code, the final plan and the real cloud |
 | [`soar`](soar) | The n8n workflow, without any credential |
 | [`tools`](tools) | Installation, tests of the whole story, measures, evidence, report |
 | [`evidence`](evidence/INDEX.md) | Real outputs and images, with their SHA-256 |
@@ -106,27 +107,32 @@ Every result has its command, output, exit code and image in the [evidence index
 All three are optional.
 
 - **n8n.** Copy `.env.example` to `.env`, write the address and an API key, then run `driftguard soar install`. It
-  creates one workflow and one credential whose names start with "DriftGuard", and changes nothing else.
+  creates one workflow and one credential whose names start with "DriftGuard", and changes nothing else in n8n. It also
+  writes the secret of the webhook in `.env`. A second installation replaces the workflow, also your own changes in it.
   [`soar/README.md`](soar/README.md) lists the 8 rights that the key needs, and explains how to import
   [the workflow](soar/driftguard-alert.workflow.json) by hand.
-- **Vault.** Set `DRIFTGUARD_VAULT_URL` and `DRIFTGUARD_VAULT_TOKEN`. `python tools/vault_demo.py` shows a change of the
+- **Vault.** Set `DRIFTGUARD_VAULT_URL` and `DRIFTGUARD_VAULT_TOKEN`. The secret is read from the field `value` of
+  `secret/data/driftguard/webhook` (KV version 2). `python tools/vault_demo.py` shows a change of the
   secret without any change in the code.
 - **Elasticsearch and Kibana.** `python tools/siem_demo.py up` loads the events. They already use the field names of the
   Elastic Common Schema.
 
 Without them, `driftguard dashboard --open` makes a local web page from the same events.
 
-The API key and the alerts are never sent without HTTPS to another computer. If n8n runs in a virtual machine, forward its
-port to `127.0.0.1`.
+The API key, the Vault token and the alerts are never sent without HTTPS to another computer, and they never follow a
+redirect. If n8n runs in a virtual machine, forward its port to `127.0.0.1`.
 
-## Three locks against a real AWS account
+## Four locks against a real AWS account
 
 1. DriftGuard refuses every address that is not on this computer.
 2. The Terraform code contains the same rule, so plain `terraform apply` refuses too. Its keys are fake, so a real AWS
    profile on the computer is never used.
-3. Terraform sends all other traffic to an address where nothing listens.
+3. Terraform sends all other traffic to an address where nothing listens. Only the installation of the AWS provider
+   (`terraform init`) uses the internet.
+4. The code itself is read before Terraform starts. A second provider, a program in the code (`provisioner`), another
+   place for the state, or a module from the internet is refused. The plan is checked again before anything is written.
 
-`python tools/local_only_test.py` tests the three locks and lists every host that Terraform contacts.
+`python tools/local_only_test.py` tests the four locks and lists every host that the AWS provider contacts during a check.
 
 ## Limits
 
@@ -134,14 +140,18 @@ port to `127.0.0.1`.
 - The GitHub workflows have not run on GitHub yet. Their steps passed in a local Ubuntu container.
 - The n8n workflow was tested on two servers with the same version (2.44.7): a throwaway container, and the author's own
   n8n, where `driftguard soar install` added it with the API.
-- The gate knows many tricks, but not all. Gitleaks finds secrets by their form or by their name: a password in a
-  setting with an unusual name can pass. Checkov has few checks for Ansible: they look at downloads and packages, not
-  at the SSH settings of a server.
+- The gate knows many tricks, but not all. Secrets are found by their form or by their name: a password in a setting with
+  an unusual name can pass. Archives and pictures are not read. For Ansible, only downloads and packages are checked, not
+  the SSH settings of a server.
+- `driftguard scan` reads the code only. A value that Terraform must calculate, for example in a `dynamic` block, is shown
+  as "not visible in the code". `driftguard deploy` checks it in the final plan, before the resource exists.
+- Resources made by hand are found for five types: networks, security groups, buckets, roles and users, in one region.
 - Ansible code is only scanned. DriftGuard does not look inside the servers.
 - The n8n workflow writes the text of a ticket and gives a priority. It does not contact anybody yet.
 - A change is seen at the next check, not at once. DriftGuard says what changed, but not who did it.
 - Terraform can only restore what is in the code. DriftGuard says clearly when a human must finish.
-- The approval is a line in a local file. A company needs its own login and a signed approval.
+- The approval is a line in a local file, and everybody can write any name in it. A company needs its own login and a
+  signed approval.
 - The AWS provider stays at 6.22.1, because newer versions contact a service that cannot be local.
 
 ## For the author

@@ -7,7 +7,7 @@ import soar_stand_in
 from conftest import ROOT
 
 from driftguard import vault
-from driftguard.events import read_events, record_alerts, record_check
+from driftguard.events import events_file, read_events, record_alerts, record_check, write_event
 from driftguard.incidents import Incidents
 from driftguard.n8n import N8n
 from driftguard.settings import DriftGuardError
@@ -89,6 +89,42 @@ def test_the_secret_can_come_from_vault(settings, monkeypatch):
     Reply.status_code = 403
     with pytest.raises(DriftGuardError, match="Vault refused"):
         vault.webhook_secret(secure)
+
+
+@pytest.mark.parametrize("url", ["http://vault.company.lan:8200", "http://127.0.0.1@evil.example:8200", "http://evil.example\\@127.0.0.1/", "ftp://127.0.0.1"])
+def test_the_vault_token_only_travels_with_https(settings, monkeypatch, url):
+    monkeypatch.setattr(vault.requests.Session, "get", lambda *args, **more: pytest.fail("the token was sent"))
+    with pytest.raises(DriftGuardError, match="REFUSED"):
+        vault.webhook_secret(replace(settings, vault_url=url, vault_token="t"))
+
+
+@pytest.mark.parametrize("code, content, message", [(302, {}, "Vault refused"), (200, {"data": {"data": {"secret": "x"}}}, 'no field "value"'), (200, [], 'no field "value"')])
+def test_strange_answers_of_vault(settings, monkeypatch, code, content, message):
+    asked = {}
+
+    class Reply:
+        status_code = code
+        def json(self): return content
+    monkeypatch.setattr(vault.requests.Session, "get", lambda self, url, **more: asked.update(more) or Reply())
+    with pytest.raises(DriftGuardError, match=message):
+        vault.webhook_secret(replace(settings, vault_url="https://vault.example", vault_token="t"))
+    assert asked["allow_redirects"] is False
+
+
+def test_a_late_alert_says_that_the_incident_is_closed(ready, server, settings, incident):
+    Incidents(settings).move(incident, "closed: the change is gone", "x", "y")
+    send_alert(ready, incident)
+    assert server.alerts[-1]["findings"][0]["title"].startswith("Late message, this incident is already closed.")
+
+
+def test_one_strange_character_does_not_break_the_event_file(settings):
+    """splitlines() also cuts at characters like U+2028. They come with text copied from a web page."""
+    write_event(settings, "change-accepted", "one\u2028two\u0085three")
+    assert read_events(settings)[0]["message"] == "one\u2028two\u0085three"
+    with events_file(settings).open("a", encoding="utf-8") as file:
+        file.write('{"half": ')
+    with pytest.raises(DriftGuardError, match="Line 2 of events.jsonl is damaged"):
+        read_events(settings)
 
 
 def test_the_api_key_of_n8n_follows_the_same_rule(settings):

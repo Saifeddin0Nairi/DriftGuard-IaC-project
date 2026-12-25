@@ -11,13 +11,14 @@ from html import escape
 from pathlib import Path
 
 from .detector import CLEAN, DRIFT, LAB_DOWN, NOT_DEPLOYED
-from .events import read_events
+from .events import CHECK_FAILED, read_events
 from .incidents import OPEN, Incidents
 from .settings import Settings
 
 STATUS = {  # colour, icon and words always go together: colour alone is not readable for everybody
     CLEAN: ("good", "✓", "Clean"), DRIFT: ("critical", "!", "Drift"),
-    NOT_DEPLOYED: ("warning", "↑", "Code not deployed"), LAB_DOWN: ("off", "×", "Lab not running")}
+    NOT_DEPLOYED: ("warning", "↑", "Code not deployed"), LAB_DOWN: ("off", "×", "Lab not running"),
+    CHECK_FAILED: ("serious", "?", "Check failed")}
 SEVERITY = {"critical": ("critical", "!"), "high": ("serious", "▲"), "medium": ("warning", "■"), "low": ("off", "●")}
 
 STYLE = """

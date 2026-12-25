@@ -19,6 +19,7 @@ def policy(**statement):
 
 
 OFFICE = rule(22, "10.20.0.0/24")
+NAME = "db_" + "password"  # in two parts: DriftGuard's own scan for secrets reads this file too
 GROUP, BUCKET, ROLE = "aws_security_group", "aws_s3_bucket", "aws_iam_role"
 
 
@@ -57,6 +58,30 @@ GROUP, BUCKET, ROLE = "aws_security_group", "aws_s3_bucket", "aws_iam_role"
     (ROLE + "_policy_attachments_exclusive", "policy_arns", [], ["arn:aws:iam::aws:policy/AdministratorAccess"], "DG-IAM-02", "critical"),
     (ROLE + "_policy_attachments_exclusive", "policy_arns", [], ["arn:aws:iam::aws:policy/ReadOnlyAccess"], "DG-IAM-04", "high"),
     (ROLE, "assume_role_policy", policy(Principal={"Service": "ec2"}), policy(Principal={"AWS": "*"}), "DG-IAM-03", "critical"),
+    # the same danger, written in another way
+    *[(ROLE + "_policy", "policy", policy(Action="s3:GetObject"), policy(Action=action, Resource="*"), "DG-IAM-01", "critical")
+      for action in ("IAM:*", "iam:**", "i*", "iam:Put*", "iam:?utRolePolicy", "*:PassRole", ["s3:GetObject", "Iam:Attach*Policy"])],
+    *[(ROLE + "_policy", "policy", policy(Action="s3:GetObject"), policy(Action=action, Resource="*"), "DG-IAM-04", "high")
+      for action in ("iam:List*", "iam:Get*", "s3:*", "iam:GetRole")],
+    *[(BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition=condition), "DG-S3-02", "critical") for condition in (
+        {"Null": {"aws:SourceVpc": "true"}}, {"StringLike": {"aws:PrincipalArn": "arn:aws:iam::*"}}, {"ArnLike": {"aws:PrincipalArn": "arn:aws:iam::*:role/x"}},
+        {"ForAllValues:StringEquals": {"aws:PrincipalOrgID": "o-abc"}}, {"StringEqualsIfExists": {"aws:SourceVpc": "vpc-1"}},
+        {"StringLike": {"aws:SourceVpc": "vpc-*"}}, {"StringEquals": {"aws:PrincipalArn": "${aws:PrincipalArn}"}},
+        {"IpAddress": {"aws:SourceIp": ["10.0.0.0/8", "0.0.0.0/1"]}}, {"StringEquals": {"aws:PrincipalAccount": []}})],
+    *[(BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal="*", Condition=condition), "DG-S3-05", "high") for condition in (
+        {"StringEquals": {"AWS:PrincipalOrgID": "o-abc123"}}, {"ForAnyValue:StringEquals": {"aws:SourceAccount": ["123456789012"]}},
+        {"ArnLike": {"aws:PrincipalArn": "arn:aws:iam::123456789012:role/*"}}, {"IpAddress": {"aws:SourceIp": "203.0.113.0/24"}},
+        {"ArnLike": {"aws:SourceArn": "arn:aws:s3:::my-bucket"}}, {"StringEquals": {"aws:SourceVpc": "${aws_vpc.lab.id}"}},
+        {"StringEquals": {"aws:SourceVpc": "aws_vpc.lab.id"}}, {"ArnLike": {"aws:PrincipalArn": "arn:aws:iam::${var.account}:root"}})],
+    (BUCKET + "_policy", "policy", policy(Principal="me"), policy(Principal={"AWS": "arn:aws:iam::*:root"}), "DG-S3-02", "critical"),
+    (BUCKET, "acl", "private", "authenticated-read", "DG-S3-03", "critical"),
+    (BUCKET + "_acl", "access_control_policy", [], [{"grant": [{"grantee": [{"uri": "http://acs.amazonaws.com/groups/global/AllUsers"}]}]}], "DG-S3-03", "critical"),
+    *[(kind, "policy_arns", [], ["arn:aws:iam::aws:policy/IAMFullAccess"], "DG-IAM-02", "critical")
+      for kind in ("aws_iam_user_policy_attachments_exclusive", "aws_iam_group_policy_attachments_exclusive")],
+    (GROUP, "ingress", [], [rule(22, protocol="all")], "DG-NET-01", "critical"),
+    ("aws_ec2_managed_prefix_list", "entry", [{"cidr": "10.0.0.0/8"}], [{"cidr": "10.0.0.0/8"}, {"cidr": "0.0.0.0/0"}], "DG-NET-04", "critical"),
+    ("aws_ec2_managed_prefix_list", "entry", [], [{"cidr": "10.0.0.0/8"}], "DG-ANY-02", "medium"),
+    (GROUP, "ingress", [], [{**rule("var.port"), "to_port": "var.port"}], "DG-NET-02", "high"),
 ])
 def test_rule_and_severity(kind, attribute, before, after, wanted, severity):
     found = RULES.judge(Change(f"{kind}.x", kind, attribute, "changed", before, after))
@@ -97,6 +122,35 @@ def test_an_echo_is_kept_when_it_is_more_serious():
     assert [f["severity"] for f in found] == ["critical", "high"]
 
 
+def test_an_echo_belongs_to_the_same_bucket():
+    """Two buckets were opened by hand. Only one of them was shown, and "accept" saved both."""
+    opened = policy(Principal="*", Action="s3:GetObject")
+    found = RULES.findings([Change("aws_s3_bucket.a", BUCKET, "policy", "changed", "", opened, "a"),
+                            Change("aws_s3_bucket_policy.a", BUCKET + "_policy", "policy", "changed", "", opened, "a"),
+                            Change("aws_s3_bucket.b", BUCKET, "policy", "changed", "", opened, "b")])
+    assert [f["resource"] for f in found] == ["aws_s3_bucket.b", "aws_s3_bucket_policy.a"]
+
+
+def test_an_unknown_resource_gives_one_finding_the_most_serious():
+    label, rights = 'aws_iam_role "x" (not in the code)', ["arn:aws:iam::aws:policy/AdministratorAccess"]
+    changes = [Change(label, ROLE, "*", "unmanaged", None, None, "x"), Change(label, ROLE, "managed_policy_arns", "unmanaged", [], rights, "x")]
+    found = RULES.findings(changes)
+    assert [f["rule"] for f in found] == ["DG-IAM-02"] and found[0]["after"] == [None, rights]
+    assert [f["rule"] for f in RULES.findings(changes[:1])] == ["DG-NEW-01"]
+
+
+@pytest.mark.parametrize("before, after, secret, wanted, hidden", [
+    ("export DB_PASS=Old Secret1", "export DB_PASS=New Secret2", False, "a text of 26 characters -> a text of 26 characters", "Secret"),
+    ("OldSecret1", "NewSecret2", True, "a secret value was changed (it is not shown)", "Secret2"),
+    ({NAME: "OldSecret1"}, {NAME: "NewSecret2"}, False, "db_password: a text of 10 characters -> a text of 10 characters", "Secret2"),
+    (True, False, False, "true -> false", "x-x"), ("small", "large", False, '"small" -> "large"', "x-x"), ([1, 2], [1], False, "removed 2", "x-x"),
+    (["a"], ["a", "PASS=New Secret2"], False, "added a text of 16 characters", "Secret2")])
+def test_the_short_text_never_contains_a_secret(before, after, secret, wanted, hidden):
+    """This text goes to n8n and to the SIEM."""
+    text = RULES.judge(Change("a.x", "aws_instance", "setting", "changed", before, after, secret=secret))["change"]
+    assert wanted in text and hidden not in text
+
+
 def test_an_echo_alone_is_never_lost():
     found = RULES.findings([Change("aws_s3_bucket.r", BUCKET, "policy", "changed", "", policy(Principal="*"))])
     assert found[0]["severity"] == "critical"
@@ -117,7 +171,8 @@ def test_a_strange_policy_does_not_crash(text):
 
 @pytest.mark.parametrize("statement, text", [
     ({"NotAction": "s3:GetObject", "Resource": "*"}, "now: Allow everything except s3:GetObject on *"),
-    ({"Action": "s3:*", "Principal": "*", "Condition": {"Bool": {"a": "b"}}}, 'now: Allow s3:* for anyone, if {"Bool": {"a": "b"}}')])
+    ({"Action": "s3:*", "Principal": "*", "Condition": {"Bool": {"a": "b"}}}, 'now: Allow s3:* for anyone, if {"Bool": {"a": "b"}}'),
+    ({"Action": "s3:*", "Principal": {"AWS": 123456789012}}, "now: Allow s3:* for 123456789012")])  # a number without quotes
 def test_the_approver_reads_the_whole_truth(statement, text):
     assert RULES.judge(Change("a.x", ROLE + "_policy", "policy", "changed", "{}", policy(**statement)))["change"] == text
 

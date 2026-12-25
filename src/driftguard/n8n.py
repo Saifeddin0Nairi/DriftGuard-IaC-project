@@ -31,12 +31,15 @@ class N8n:
 
     def call(self, method: str, path: str, **more) -> dict:
         try:
-            reply = self.session.request(method, self.url + path, timeout=30, **more)
+            reply = self.session.request(method, self.url + path, timeout=30, allow_redirects=False, **more)
         except requests.RequestException as error:
             raise DriftGuardError(f"n8n does not answer ({type(error).__name__})") from error
-        if reply.status_code >= 400:
-            raise DriftGuardError(f"n8n refused {method} {path}: HTTP {reply.status_code} {reply.text[:200]}")
-        return reply.json()
+        if reply.status_code >= 300:  # a redirect too: the key must not follow it to another computer
+            raise DriftGuardError(f"n8n refused {method} {path}: HTTP {reply.status_code}\n{reply.text[:200]}")
+        try:
+            return reply.json()
+        except ValueError as error:
+            raise DriftGuardError(f"n8n answered something that is not JSON to {method} {path}") from error
 
     def find(self, path: str, name: str) -> str | None:
         """Identifier of the item with exactly this name."""

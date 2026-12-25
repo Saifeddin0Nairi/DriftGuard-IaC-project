@@ -1,6 +1,6 @@
+from driftguard.baseline import filled_by_aws
 from driftguard.detector import changes_in, fingerprint, only_filled, same, with_unresolved
 from driftguard.inventory import nothing_left, unmanaged
-from driftguard.repair import filled_by_aws
 from driftguard.rules import Change
 
 STATE = {
@@ -34,13 +34,17 @@ def test_two_layouts_of_the_same_json_are_not_drift():
 
 
 def test_only_expected_differences_go_in_the_baseline(settings):
-    normal = filled_by_aws(settings)
-    rule = "aws_s3_bucket_server_side_encryption_configuration"
+    class InCode:
+        def resources(self): return {"aws_s3_bucket_versioning.r": {"type": "aws_s3_bucket_versioning", "values": {"bucket": "reports"}}}
+    normal, rule = filled_by_aws(settings, InCode()), "aws_s3_bucket_server_side_encryption_configuration"
     assert normal(Change("x.r", rule, "rule", "changed", [{"a": 1, "b": None}], [{"a": 1, "b": 2}]))    # empty place filled
     assert not normal(Change("x.r", rule, "rule", "changed", [{"a": 1}], [{"a": 2}]))                    # other value
     assert not normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "replication_configuration", "changed", [], [{"role": "r"}]))
-    assert normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "versioning", "changed", [False], [True]))  # echo
-    assert not normal(Change("aws_security_group.a", "aws_security_group", "ingress", "changed", [1], [1, 2]))
+    assert normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "versioning", "changed", [False], [True], "reports"))        # echo
+    assert not normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "versioning", "changed", [False], [True], "other"))      # of what?
+    assert not normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "policy", "changed", "", "{}", "reports"))               # not in the code
+    office = {"protocol": "tcp", "from_port": 443, "to_port": 443, "cidr_blocks": ["10.0.0.0/24"]}
+    assert not normal(Change("aws_security_group.a", "aws_security_group", "ingress", "changed", [], [office]))
     assert not normal(Change("aws_vpc.v", "aws_vpc", "*", "deleted", {"id": 1}))
 
 

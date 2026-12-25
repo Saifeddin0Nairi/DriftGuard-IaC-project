@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import requests
 
+from .incidents import OPEN
 from .settings import DriftGuardError, Settings, private_channel
 from .vault import webhook_secret
 
@@ -15,10 +16,13 @@ ANSWER = ("engine", "ticket", "decision", "priority", "text")
 
 
 def alert_body(incident: dict) -> dict:
-    """Only what the SOC needs. The old and new values stay on this computer."""
+    """Only what the SOC needs. The complete old and new values stay on this computer, and the short
+    text "change" never contains a value that can be a secret (see describe() in rules.py)."""
     keep = ("rule", "title", "severity", "resource", "change", "reason", "technique", "repairable")
+    late = "" if incident["status"] in OPEN else "Late message, this incident is already closed. "
     return {"incident": incident["id"], "severity": incident["severity"], "detected_at": incident["detected_at"],
-            "findings": [{key: finding[key] for key in keep} for finding in incident["findings"]]}
+            "status": incident["status"],
+            "findings": [{**{key: finding[key] for key in keep}, "title": late + finding["title"]} for finding in incident["findings"]]}
 
 
 def send_alert(settings: Settings, incident: dict) -> dict:

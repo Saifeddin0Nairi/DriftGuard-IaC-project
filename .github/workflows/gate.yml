@@ -51,7 +51,7 @@ jobs:
 
       - name: Lint the Ansible playbook
         run: |
-          .tools/bin/uv venv --quiet --python 3.13 .tools/ansible
+          .tools/bin/uv venv --quiet --python 3.13.18 .tools/ansible
           .tools/bin/uv pip sync --quiet --python .tools/ansible/bin/python --require-hashes requirements/ansible.lock
           PATH="$PWD/.tools/ansible/bin:$PATH" ansible-lint --offline --profile production lab/ansible/hardening.yml
 

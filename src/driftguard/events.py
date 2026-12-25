@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .settings import Settings
+from .settings import DriftGuardError, Settings
 
 ECS_VERSION = "9.6.0"
 RISK = {"low": 21, "medium": 47, "high": 73, "critical": 99}  # default risk scores of Elastic Security
@@ -54,8 +54,17 @@ def write_event(settings: Settings, action: str, message: str, kind: str = "even
 
 
 def read_events(settings: Settings) -> list[dict]:
-    path = events_file(settings)
-    return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line] if path.exists() else []
+    path, events = events_file(settings), []
+    # split("\n") and not splitlines(): a text can contain other characters that look like the end of a line
+    for number, line in enumerate(path.read_text("utf-8").split("\n") if path.exists() else [], 1):
+        try:
+            events += [json.loads(line)] if line else []
+        except ValueError as error:
+            raise DriftGuardError(f"Line {number} of {path.name} is damaged. Keep the file, and move it to another folder.") from error
+    return events
+
+
+CHECK_FAILED = "check failed"
 
 
 def record_check(settings: Settings, check) -> None:
@@ -63,6 +72,12 @@ def record_check(settings: Settings, check) -> None:
     write_event(settings, "drift-check", f"Check finished: {check.status}", kind="state", at=check.at,
                 event__duration=int(check.seconds * 1e9), driftguard__status=check.status,
                 driftguard__findings=len(check.findings))
+
+
+def record_failure(settings: Settings, why: str) -> None:
+    """A check without a result is an event too. Without it, the dashboard would still show the last good one."""
+    write_event(settings, "drift-check", f"Check failed: {why}", kind="state", outcome="failure", event__duration=0,
+                driftguard__status=CHECK_FAILED, driftguard__findings=0)
 
 
 def record_alerts(settings: Settings, incident: dict) -> None:

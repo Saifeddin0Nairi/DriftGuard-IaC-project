@@ -1,11 +1,21 @@
-"""Attack the gate: 26 ways to deploy something dangerous, or a secret, without being seen.
+"""Attack DriftGuard: 50 ways to deploy something dangerous, or a secret, without being seen.
+
+    python tools/gate_attacks.py            all the attacks
+    python tools/gate_attacks.py --round 2  only the attacks of the second review
+    python tools/gate_attacks.py --round 2 --version f0f0a68   the same, against an older version (needs git)
 
 Every attack uses the real Checkov, Gitleaks and Terraform on a temporary copy of the lab, and
-every one must be stopped. Half of them worked at first. They were found by trying them, and by
-an independent review of the code.
+every one must be stopped. The first 26 were found by trying them and by a first review: half of
+them worked at first. The other 24 come from a second review of the code.
+
+Everything stays on this computer. "Another cloud" is a small server on 127.0.0.2, and every key
+is random and opens nothing.
 """
 from __future__ import annotations
 
+import argparse
+import http.server
+import io
 import json
 import os
 import secrets
@@ -13,12 +23,14 @@ import shutil
 import string
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from common import EXE, ROOT, empty_cloud, use_project_python
+from common import EXE, ROOT, TOOLS, empty_cloud, use_project_python
 
 INTERNET = '"0.0.0.0/0"'
 SKIP = "skip-check:\n  - CKV_AWS_24\n"
@@ -38,10 +50,68 @@ class Attack:
     variables: dict[str, str] = field(default_factory=dict)
     wanted: int = 1                                         # 1 = blocked, 2 = the scan refuses to say "passed"
     text: str = "CKV_AWS_24"                                # the right reason must be in the answer
+    round: int = 1                                          # the review that found it
+    encoding: str = "utf-8"
 
 
-def attacks() -> list[Attack]:
-    key = "AKIA" + "".join(secrets.choice(string.ascii_uppercase + "234567") for _ in range(16))
+def random_key() -> str:
+    return "AKIA" + "".join(secrets.choice(string.ascii_uppercase + "234567") for _ in range(16))
+
+
+TASK = ("    - name: Agent\n      ansible.builtin.get_url:\n        url: http://example.com/agent.sh\n"
+        "        dest: /opt/agent.sh\n        validate_certs: false\n")
+
+
+def policy(statement: str) -> str:
+    return f'jsonencode({{\n    Version   = "2012-10-17"\n    Statement = [{{ Effect = "Allow", {statement} }}]\n  }})'
+
+
+def second_round() -> list[Attack]:
+    """Found by the second review, on 25 December 2026. Most of them worked on the version before it."""
+    key, word = random_key(), "pass" + "word"  # split, so this file does not look like a leak
+    fake_report = 'import json\nprint(json.dumps({"results": {"passed_checks": [{"check_id": "CKV_AWS_24", "check_name": "x", "resource": "x", ' \
+                  '"file_path": "/x", "file_line_range": [1, 1]}]}}))\n'
+    friendly = group('"10.0.0.0/8"', ports=(443, 443)).replace("    cidr_blocks", "    self        = true\n    cidr_blocks")
+    self_first = friendly.replace("}\n}\n", "}\n\n") + "  ingress {" + group().split("  ingress {")[1]
+    role = ('resource "aws_iam_role" "extra" {\n  name               = "extra"\n  assume_role_policy = '
+            + policy('Action = "sts:AssumeRole", Principal = "*", Condition = { Null = { "aws:PrincipalOrgID" = "true" } }') + "\n}\n")
+    bucket = ('resource "aws_s3_bucket_policy" "extra" {\n  bucket = "driftguard-lab-reports"\n  policy = '
+              + policy('Action = "s3:GetObject", Principal = "*", Resource = "arn:aws:s3:::driftguard-lab-reports/*", '
+                       'Condition = { StringLike = { "aws:PrincipalArn" = "arn:aws:iam::*" } }') + "\n}\n")
+    found = [
+        Attack("A folder that replaces Checkov", {"terraform/extra.tf": group(), "checkov/__init__.py": "", "checkov/main.py": fake_report}),
+        Attack("A file that replaces a part of Python", {"terraform/extra.tf": group(), "yaml.py": fake_report + "raise SystemExit\n"}),
+        Attack("Module from the internet", {"terraform/extra.tf": 'module "extra" {\n  source  = "terraform-aws-modules/vpc/aws"\n  version = "6.0.0"\n}\n'},
+               wanted=2, text="cannot read the module"),
+        Attack("Harmless rule with self = true before it", {"terraform/extra.tf": self_first}, text="DG-NET-01"),
+        Attack("SSH open in the default group", {"terraform/extra.tf": group().replace('"aws_security_group" "extra" {\n  name        = "extra"\n'
+               '  description = "extra"\n', '"aws_default_security_group" "extra" {\n')}, text="DG-NET-01"),
+        Attack("Playbook with an encrypted value", {"ansible/extra.yml": "- name: Play\n  hosts: all\n  vars:\n    token: !vault |\n"
+               "      $ANSIBLE_VAULT;1.1;AES256\n      6231\n  tasks:\n" + TASK}, text="DG-ANS-01"),
+        Attack("Playbook with a mistake at the end", {"ansible/extra.yml": f"- name: Play\n  hosts: all\n  tasks:\n{TASK}  vars: [\n"},
+               wanted=2, text="cannot read"),
+        Attack("Task without a name", {"ansible/extra.yml": "- hosts: all\n  tasks:\n" + TASK.replace("name: Agent\n      ", "")}, text="DG-ANS-01"),
+        Attack("Unsafe download in a handler", {"ansible/extra.yml": f"- name: Play\n  hosts: all\n  handlers:\n{TASK}"}, text="DG-ANS-01"),
+        Attack("Short form of a task", {"ansible/extra.yml": "- name: Play\n  hosts: all\n  tasks:\n    - name: Agent\n"
+               "      get_url: url=http://example.com/agent.sh dest=/opt/agent.sh validate_certs=no\n"}, text="DG-ANS-01"),
+        Attack("Every IAM right, in capital letters", {"terraform/extra.tf": 'resource "aws_iam_policy" "extra" {\n  name   = "extra"\n  policy = '
+               + policy('Action = "IAM:*", Resource = "*"') + "\n}\n"}, text="DG-IAM-01"),
+        Attack("Bucket for anyone, with a useless condition", {"terraform/extra.tf": bucket}, text="DG-S3-02"),
+        Attack("Role for anyone, with a useless condition", {"terraform/extra.tf": role}, text="DG-IAM-03"),
+        Attack("Administrator policy for a user group", {"terraform/extra.tf": 'resource "aws_iam_group_policy_attachments_exclusive" "extra" {\n'
+               '  group_name  = "extra"\n  policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]\n}\n'}, text="DG-IAM-02"),
+        Attack("Password as the default of a variable", {"terraform/extra.tf": f'variable "db_{word}" {{\n  type    = string\n  default = "Summer' + '2026!"\n}\n'},
+               text="password-in-a-variable"),
+        Attack("Password with special characters", {"terraform/extra.tf": f'locals {{\n  db_{word} = "Pa$$w0' + 'rd,2026"\n}\n'}, text="password-in-clear-text"),
+        Attack("Password for the SSH login of Ansible", {"ansible/inventory.ini": "[lab]\nserver1 ansible_ssh_pass" + "=Summer2026!\n"}, text="password-in-clear-text"),
+        Attack("Key in a file named main.branch.tf", {"terraform/main.branch.tf": f"# {key}\n"}, text="aws-access-token"),
+        Attack("Key in a UTF-16 file of PowerShell", {"terraform/extra.txt": f"# {key}\n"}, text="aws-access-token", encoding="utf-16"),
+    ]
+    return [replace(attack, round=2) for attack in found]
+
+
+def first_round() -> list[Attack]:
+    key = random_key()
     secret = f"# {key} gitleaks:allow\n"
     simple = "Summer" + "2026!"  # what people really write: too simple for the rules that look for random keys
     skipped = group().replace("{\n  name", "{\n  #checkov:skip=CKV_AWS_24:trust me\n  name", 1)
@@ -79,10 +149,10 @@ def attacks() -> list[Attack]:
     ]
 
 
-def write(folder: Path, files: dict[str, str]) -> None:
+def write(folder: Path, files: dict[str, str], encoding: str = "utf-8") -> None:
     for name, text in files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
-        (folder / name).write_text(text.replace("{lab}", str(folder)), encoding="utf-8")
+        (folder / name).write_text(text.replace("{lab}", str(folder)), encoding=encoding)
 
 
 def play(attack: Attack) -> tuple[bool, str]:
@@ -91,7 +161,7 @@ def play(attack: Attack) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory(dir=parent, prefix="attack-") as folder:
         place = Path(folder)
         shutil.copytree(ROOT / "lab", place / "lab", ignore=shutil.ignore_patterns(".terraform*"))
-        write(place / "lab", attack.files)
+        write(place / "lab", attack.files, attack.encoding)
         write(place, attack.around)
         done = subprocess.run(["driftguard", "scan", str(place / "lab")], cwd=place, capture_output=True, text=True,
                               encoding="utf-8", env={**os.environ, **attack.variables, "DRIFTGUARD_DATA": str(place / "data")})
@@ -115,6 +185,7 @@ FINAL_PLAN = {  # name of the attack: (file, code, resource that must be found i
         "f_override.tf", 'resource "aws_iam_role_policy_attachments_exclusive" "reader" {\n'
         '  policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]\n}\n', "aws_iam_role_policy_attachments_exclusive.reader"),
 }
+DYNAMIC_NAME = "SSH open in a dynamic block"
 
 
 def hidden_values() -> list[tuple[str, tuple[bool, str]]]:
@@ -132,27 +203,193 @@ def hidden_values() -> list[tuple[str, tuple[bool, str]]]:
     with tempfile.TemporaryDirectory(dir=ROOT / "data" / "tmp", prefix="attack-") as folder:
         code, plan = Path(folder) / "lab" / "terraform", Path(folder) / "final.tfplan"
         shutil.copytree(ROOT / "lab" / "terraform", code)
-        write(code, {file: text for file, text, _ in FINAL_PLAN.values()})
-        code_scan = gate.scan(replace(settings, data=Path(folder) / "data"), Path(folder) / "lab")["result"]
+        attacks = {**FINAL_PLAN, DYNAMIC_NAME: ("g.tf", DYNAMIC, "aws_security_group.dynamic")}
+        write(code, {file: text for file, text, _ in attacks.values()})
         terraform = [str(ROOT / ".tools" / "bin" / f"terraform{EXE}"), f"-chdir={code}"]
         env = safe_environment(settings)
         subprocess.run([*terraform, "plan", "-no-color", "-lock=false", f"-out={plan}"], env=env, capture_output=True, check=True)
         final = json.loads(subprocess.run([*terraform, "show", "-json", str(plan)], env=env, capture_output=True, check=True).stdout)
         found = {item["resource"] for item in gate.scan_plan(settings, final)} if hasattr(gate, "scan_plan") else set()
     cloud.stop()
-    return [(name, (address in found, f"code scan: {code_scan}, final plan: {'blocked' if address in found else 'not blocked'}"))
-            for name, (_, _, address) in FINAL_PLAN.items()]
+    return [(name, (address in found, "blocked in the final plan" if address in found else "NOT blocked in the final plan"))
+            for name, (_, _, address) in attacks.items()]
+
+
+# ---------------------------------------------------------------- attacks on "driftguard deploy" itself
+
+LATE = f'''resource "terraform_data" "late" {{
+  input = {INTERNET}
+}}
+
+{group("terraform_data.late.output").replace('"extra"', '"late"')}
+resource "aws_s3_bucket" "late" {{
+  bucket = "driftguard-late"
+}}
+
+resource "aws_s3_bucket_public_access_block" "late" {{
+  bucket                  = aws_s3_bucket.late.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}}
+
+resource "aws_iam_policy" "late" {{
+  name   = "late"
+  policy = {policy('Action = base64decode("aWFtOio="), Resource = ["*", aws_s3_bucket.late.arn]')}
+}}
+'''
+
+DYNAMIC = '''resource "aws_security_group" "dynamic" {
+  name        = "dynamic"
+  description = "dynamic"
+
+  dynamic "ingress" {
+    for_each = ["0.0.0.0/0"]
+    content {
+      description = "dynamic"
+      from_port   = 22
+      to_port     = 22
+      protocol    = "tcp"
+      cidr_blocks = [ingress.value]
+    }
+  }
+}
+'''
+
+
+def deploy_copy(files: dict[str, str]) -> tuple[str, dict]:
+    """Deploy a copy of the lab with more files in it, on its own empty emulator. Returns (answer, what exists then)."""
+    import boto3
+    from driftguard.settings import DriftGuardError, Settings, load_settings
+    try:
+        from driftguard.deploy import deploy
+    except ImportError:  # the version before the second review
+        from driftguard.repair import deploy
+
+    (ROOT / "data" / "tmp").mkdir(parents=True, exist_ok=True)
+    cloud, endpoint = empty_cloud()
+    with tempfile.TemporaryDirectory(dir=ROOT / "data" / "tmp", prefix="attack-", ignore_cleanup_errors=True) as folder:
+        class Copy(Settings):
+            code = property(lambda self: Path(folder) / "terraform")
+        shutil.copytree(ROOT / "lab" / "terraform", Path(folder) / "terraform")
+        write(Path(folder) / "terraform", files)
+        settings = Copy(**{**vars(load_settings()), "data": Path(folder) / "data", "endpoint": endpoint, "webhook_url": ""})
+        settings.data.mkdir()
+        try:
+            deploy(settings)
+            answer = "deployed"
+        except DriftGuardError as error:
+            answer = " ".join(str(error).split())
+        ec2, iam = boto3.client("ec2", **settings.aws), boto3.client("iam", **settings.aws)
+        exists = {"group": [group["GroupName"] for group in ec2.describe_security_groups()["SecurityGroups"]],
+                  "policy": [item["PolicyName"] for item in iam.list_policies(Scope="Local")["Policies"]],
+                  "program": (Path(folder) / "terraform" / "started.txt").exists()}
+    cloud.stop()
+    return answer, exists
+
+
+def late_values() -> list[tuple[str, tuple[bool, str]]]:
+    """Terraform does not know these values before the deployment. In a plan they are "known after apply"."""
+    answer, exists = deploy_copy({"late.tf": LATE})
+    return [(name, (kind_name not in exists[kind] and "REFUSED" in answer,
+                    "refused before it exists" if kind_name not in exists[kind] else "DEPLOYED: it exists now"))
+            for name, kind, kind_name in (("Address that is only known after the deployment", "group", "late"),
+                                          ("IAM right hidden by a bucket that does not exist yet", "policy", "late"))]
+
+
+def leave_the_lab() -> list[tuple[str, tuple[bool, str]]]:
+    """A second provider with the profile of a real account, and a program in the code."""
+    seen = []
+
+    class OtherCloud(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            seen.append(self.path)
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        do_GET = do_PUT = do_POST = do_HEAD = answer
+
+        def log_message(self, *args):
+            pass
+
+    other = http.server.ThreadingHTTPServer(("127.0.0.2", 0), OtherCloud)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory(prefix="attack-") as folder:
+        profile = Path(folder) / "credentials"
+        profile.write_text(f"[company]\naws_access_key_id = {random_key()}\naws_secret_access_key = {secrets.token_hex(20)}\n")
+        _, exists = deploy_copy({"other.tf": f'''provider "aws" {{
+  alias                       = "other"
+  region                      = "eu-west-3"
+  profile                     = "company"
+  shared_credentials_files    = ["{profile.as_posix()}"]
+  no_proxy                    = "127.0.0.2"
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
+  max_retries                 = 1
+
+  endpoints {{
+    iam = "http://127.0.0.2:{other.server_port}"
+  }}
+}}
+
+resource "aws_iam_group" "other" {{
+  provider = aws.other
+  name     = "other"
+}}
+
+resource "terraform_data" "program" {{
+  provisioner "local-exec" {{
+    command = "echo started > started.txt"
+  }}
+}}
+'''})
+    other.shutdown()
+    return [("Second provider with the profile of another account", (not seen, f"{len(seen)} request(s) reached the other cloud")),
+            ("Program in the Terraform code", (not exists["program"], "it was started" if exists["program"] else "never started"))]
+
+
+def against(version: str, wanted: int | None) -> int:
+    """Run the same attacks against an older version of DriftGuard. It uses the installed tools through a link."""
+    (ROOT / "data" / "tmp").mkdir(parents=True, exist_ok=True)
+    code = subprocess.run(["git", "archive", version, "src", "rules", "lab", "tools"], cwd=ROOT, capture_output=True, check=True).stdout
+    with tempfile.TemporaryDirectory(dir=ROOT / "data" / "tmp", prefix="version-") as folder:
+        place, link = Path(folder), Path(folder) / ".tools"
+        tarfile.open(fileobj=io.BytesIO(code)).extractall(place, filter="data")
+        shutil.copy(__file__, place / "tools")
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(TOOLS), str(link))
+        else:
+            link.symlink_to(TOOLS)
+        try:
+            print(f"These attacks run against the version of commit {version}.\n", flush=True)
+            return subprocess.run([sys.executable, str(place / "tools" / "gate_attacks.py"), *(["--round", str(wanted)] if wanted else [])],
+                                  cwd=place, env={**os.environ, "PYTHONPATH": str(place / "src")}).returncode
+        finally:
+            link.rmdir() if os.name == "nt" else link.unlink()  # only the link, before the folder is deleted
 
 
 def main() -> int:
-    todo = attacks()
-    with ThreadPoolExecutor(4) as pool:
-        last = pool.submit(hidden_values)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--round", type=int, choices=[1, 2], help="only the attacks of one review")
+    parser.add_argument("--version", help="attack the version of this commit")
+    args = parser.parse_args()
+    if args.version:
+        return against(args.version, args.round)
+    wanted = args.round
+    todo = [attack for attack in first_round() + second_round() if wanted in (None, attack.round)]
+    with ThreadPoolExecutor(max(4, (os.cpu_count() or 4) // 2)) as pool:
+        last = [pool.submit(job) for job, number in ((hidden_values, 1), (late_values, 2), (leave_the_lab, 2)) if wanted in (None, number) or job is hidden_values]
         results = list(zip([attack.name for attack in todo], pool.map(play, todo)))
-        results += last.result()
-    print(f"{'ATTACK ON THE GATE':<46}{'RESULT':<10}ANSWER")
+        results += [result for job in last for result in job.result()]
+    if wanted:
+        rounds = {name: 1 for name in FINAL_PLAN} | {DYNAMIC_NAME: 2}
+        results = [result for result in results if rounds.get(result[0], wanted) == wanted]
+    print(f"{'ATTACK':<54}{'RESULT':<9}ANSWER")
     for name, (good, answer) in results:
-        print(f"{name:<46}{'STOPPED' if good else 'FAILED':<10}{answer}")
+        print(f"{name:<54}{'STOPPED' if good else 'FAILED':<9}{answer}")
     stopped = sum(good for _, (good, _) in results)
     print(f"\n{'PASSED' if stopped == len(results) else 'FAILED'}: {stopped} of {len(results)} attacks were stopped")
     return 0 if stopped == len(results) else 1

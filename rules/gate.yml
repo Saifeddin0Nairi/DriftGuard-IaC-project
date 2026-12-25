@@ -1,7 +1,8 @@
-# The gate before deployment.
-# Checkov has hundreds of checks. Some do not make sense for a small lab, for example
-# cross-region replication. Only the checks below block a deployment. The others are
-# reported, so nobody forgets them.
+# The gate before deployment. Three things block it:
+#   1. the checks of Checkov below. It has hundreds of checks, and some do not make sense for a
+#      small lab, for example cross-region replication. These are only reported.
+#   2. the rules of severity.yml with "also_in_code: true"
+#   3. every secret
 
 blocking:
   - id: CKV_AWS_24
@@ -28,12 +29,27 @@ blocking:
     reason: Any AWS account can use this role.
   - id: CKV_AWS_274
     reason: The administrator policy of AWS is attached.
+  - id: CKV_AWS_41
+    reason: An access key is written in the code of the provider.
   - id: CKV_ANSIBLE_2
     reason: The certificate of the download server is not checked.
   - id: CKV_ANSIBLE_5
     reason: The signature of the package is not checked.
   - id: CKV2_ANSIBLE_2
     reason: Download without encryption. It can be replaced on the way.
+
+# Checkov skips a playbook that it cannot read, for example with an encrypted value. So DriftGuard
+# reads the tasks itself too (ansible_code.py). same_as: the gate shows only one of the two.
+ansible:
+  - id: DG-ANS-01
+    same_as: [CKV2_ANSIBLE_2]
+    reason: Download without encryption. It can be replaced on the way.
+  - id: DG-ANS-02
+    same_as: [CKV_ANSIBLE_2]
+    reason: The certificate of the download server is not checked.
+  - id: DG-ANS-03
+    same_as: [CKV_ANSIBLE_5]
+    reason: The signature of the package is not checked.
 
 # Gitleaks always blocks: a secret in the code must be replaced, not only removed.
 secrets:

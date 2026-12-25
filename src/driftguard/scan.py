@@ -1,14 +1,13 @@
 """The gate before deployment: Checkov finds unsafe settings, Gitleaks finds secrets.
 
-The gate fails closed. If a scanner crashes, or cannot read a file, the result is an
-error and never "passed".
+The gate fails closed. If a scanner crashes, or skips a file that it cannot read, the result is
+an error and never "passed". The scanned folder is not trusted: nothing in it may change the scan.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -16,35 +15,53 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .rules import Change, Rules, as_list
-from .settings import ScanError, Settings, read_rules
+from . import ansible_code
+from .detector import has_true
+from .hcl import plain, read_blocks
+from .rules import RULE_KINDS, Change, Rules, as_group
+from .settings import ScanError, Settings, find_program, read_rules
 
 LEAKS_FOUND = 3  # our own exit code for Gitleaks, because 1 also means "it crashed"
+LARGEST = 100 * 2**20  # bytes: a larger text file is an error, not a silent hole
+CHECK_NAME = re.compile(r"(CKV2?_[A-Z0-9]+_[1-9]\d*|DG-[A-Z0-9]+-\d+)")
+NETWORK = {"cidr_blocks", "ipv6_cidr_blocks", "cidr_ipv4", "cidr_ipv6", "from_port", "to_port", "protocol", "ip_protocol"}
 
 
 def load_policy(root: Path) -> dict:
-    policy = read_rules(root / "rules" / "gate.yml")
-    return {"blocking": {rule["id"]: rule["reason"] for rule in policy["blocking"]},
-            "secret_reason": policy["secrets"]["reason"]}
+    """What blocks: chosen checks of Checkov, our own rules for the code, and our own reading of Ansible."""
+    policy, own = read_rules(root / "rules" / "gate.yml"), Rules(root / "rules" / "severity.yml")
+    rules = [*(policy.get("blocking") or []), *(rule for rule in own.rules if rule.get("also_in_code")), *(policy.get("ansible") or [])]
+    wrong = [rule.get("id") for rule in rules if not CHECK_NAME.fullmatch(str(rule.get("id"))) or not rule.get("reason")]
+    if wrong or not policy.get("blocking") or not policy.get("ansible"):
+        raise ScanError(f"gate.yml: {'the rule ' + str(wrong[0]) + ' is wrong' if wrong else 'a list of rules is empty'}")
+    return {"blocking": {rule["id"]: rule["reason"] for rule in rules}, "secret_reason": policy["secrets"]["reason"],
+            "same_as": {rule["id"]: set(rule.get("same_as", [])) for rule in rules}}
 
 
-def checkov_command(root: Path) -> list[str]:
-    folder = root / ".tools" / "checkov"
-    for python in (folder / "Scripts" / "python.exe", folder / "bin" / "python"):
-        if python.exists():
-            return [str(python), "-m", "checkov.main"]
-    if found := shutil.which("checkov"):
-        return [found]
-    raise ScanError("Checkov is not installed. Run: python tools/bootstrap.py")
-
-
-def refuse_switches(target: Path) -> None:
-    """Files that could switch a check off, or that only Terraform reads. The scan must not say "passed"."""
+def refuse_unreadable(target: Path) -> None:
+    """Files that could switch a check off, or that a scanner does not read. The answer must not be "passed"."""
     for name in (".checkov.yml", ".checkov.yaml", ".gitleaksignore"):
         if (target / name).exists():
             raise ScanError(f"{name} in the scanned folder could switch checks off. Remove it.")
     if ignored := next(target.rglob("*.tf.json"), None):
         raise ScanError(f"{ignored.name}: Terraform reads this file but Checkov does not. Write it as .tf")
+    for file, block in read_blocks(target):
+        source = plain(block.arguments.get("source"))
+        if block.kind == "module" and not (source or "").startswith(("./", "../")):
+            raise ScanError(f"{file.name}, line {block.line}: Checkov cannot read the module \"{' '.join(block.labels)}\",\n"
+                            "because its code is not in this project. Copy it in the project.")
+
+
+# ---------------------------------------------------------------- the two scanners
+
+def checkov_command(root: Path) -> list[str]:
+    folder = root / ".tools" / "checkov"
+    for python in (folder / "Scripts" / "python.exe", folder / "bin" / "python"):
+        if python.exists():
+            return [str(python), "-P", "-m", "checkov.main"]  # -P: never load Python code from the scanned folder
+    if found := find_program("checkov", root):
+        return [found]
+    raise ScanError("Checkov is not installed. Run: python tools/bootstrap.py")
 
 
 def ask_checkov(root: Path, folder: Path, *what: str) -> list[dict]:
@@ -54,8 +71,8 @@ def ask_checkov(root: Path, folder: Path, *what: str) -> list[dict]:
     CKV_... variables. Any of them could silently switch a check off.
     """
     with tempfile.TemporaryDirectory(prefix="driftguard-") as home:
-        env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("CKV_", "CHECKOV_", "BC_"))}
-        env.update(PYTHONUTF8="1", HOME=home, USERPROFILE=home)
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("CKV_", "CHECKOV_", "BC_", "PYTHON"))}
+        env.update(PYTHONUTF8="1", PYTHONSAFEPATH="1", HOME=home, USERPROFILE=home)
         done = subprocess.run([*checkov_command(root), *what, "--skip-download", "--soft-fail", "-o", "json"],
                               capture_output=True, text=True, encoding="utf-8", env=env, cwd=folder)
     try:
@@ -69,31 +86,68 @@ def ask_checkov(root: Path, folder: Path, *what: str) -> list[dict]:
 
 def run_checkov(root: Path, target: Path) -> list[dict]:
     """Scan the code and return the reports of Checkov, one per language."""
-    reports = ask_checkov(root, target, "-d", str(target), "--framework", "terraform", "ansible")
+    reports = ask_checkov(root, target, "-d", str(target), "--framework", "terraform", "ansible",
+                          "--external-checks-dir", str(root / "rules" / "checkov"))
     unread = [name for report in reports for name in report.get("results", {}).get("parsing_errors", [])]
     if unread:
         raise ScanError("Checkov cannot read: " + ", ".join(Path(name).name for name in unread))
-    if not any(report.get("results") for report in reports):
+    if not any(report.get("results", {}).get(state) for report in reports for state in ("passed_checks", "failed_checks", "skipped_checks")):
         raise ScanError(f"Checkov found no Terraform or Ansible code in {target}")
     return reports
 
 
-def run_gitleaks(root: Path, target: Path, report: Path) -> list[dict]:
+def text_of(data: bytes) -> str | None:
+    """The text of a file. PowerShell writes UTF-16 with ">", and Gitleaks finds nothing in it. Nothing for a binary file."""
+    for mark, encoding in ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
+        if data.startswith(mark):
+            return data.decode(encoding, "replace")
+    return None if b"\0" in data[:8000] else data.decode("utf-8", "replace")
+
+
+def neutral_copy(target: Path, folder: Path) -> dict[str, Path]:
+    """Copy every text file as 00001.txt, 00002.txt ... Returns {new name: real file}.
+
+    Gitleaks skips a file because of its name: main.branch.tf looks like an archive (.br), and
+    everything in node_modules is ignored. Terraform reads these files, so the names must not count.
+    """
+    names: dict[str, Path] = {}
+    for place, folders, files in os.walk(target):
+        folders[:] = sorted(name for name in folders if name != ".git" and (name != "providers" or Path(place).name != ".terraform"))
+        for file in (Path(place) / name for name in sorted(files)):
+            try:
+                if file.stat().st_size > LARGEST and text_of(file.open("rb").read(8000)) is not None:
+                    raise ScanError(f"{file.name} is too large to look for secrets ({file.stat().st_size // 2**20} MB)")
+                text = text_of(file.read_bytes()) if file.stat().st_size <= LARGEST else None
+            except OSError as error:
+                raise ScanError(f"DriftGuard cannot read {file.name} ({type(error).__name__})") from error
+            if text is not None:
+                name = f"{len(names) + 1:05}.txt"
+                (folder / name).write_text(text, encoding="utf-8", newline="")
+                names[name] = file
+    return names
+
+
+def run_gitleaks(root: Path, target: Path) -> list[dict]:
     """Run Gitleaks. The secret itself is hidden, also in the report."""
-    program = shutil.which("gitleaks", path=os.pathsep.join([str(root / ".tools" / "bin"), os.environ.get("PATH", "")]))
+    program = find_program("gitleaks", root)
     if not program:
         raise ScanError("Gitleaks is not installed. Run: python tools/bootstrap.py")
-    report.unlink(missing_ok=True)
-    done = subprocess.run(
-        [program, "dir", str(target), "--config", str(root / "rules" / "gitleaks.toml"),
-         "--gitleaks-ignore-path", str(report.parent), "--redact",
-         "--ignore-gitleaks-allow", "--no-banner", "--exit-code", str(LEAKS_FOUND),
-         "--report-format", "json", "--report-path", str(report)],
-        capture_output=True, text=True, encoding="utf-8", cwd=root)
-    if done.returncode not in (0, LEAKS_FOUND) or not report.exists():
+    with tempfile.TemporaryDirectory(prefix="driftguard-") as box:
+        copy, report = Path(box) / "code", Path(box) / "report.json"
+        copy.mkdir()
+        names = neutral_copy(target, copy)
+        done = subprocess.run(
+            [program, "dir", str(copy), "--config", str(root / "rules" / "gitleaks.toml"),
+             "--gitleaks-ignore-path", box, "--redact", "--ignore-gitleaks-allow", "--no-banner",
+             "--exit-code", str(LEAKS_FOUND), "--report-format", "json", "--report-path", str(report)],
+            capture_output=True, text=True, encoding="utf-8", cwd=root)
+        leaks = json.loads(report.read_text("utf-8") or "[]") if report.exists() else None
+    if done.returncode not in (0, LEAKS_FOUND) or leaks is None or bool(leaks) != (done.returncode == LEAKS_FOUND):
         raise ScanError(f"Gitleaks did not finish (exit code {done.returncode}):\n{done.stderr[-800:]}")
-    return json.loads(report.read_text("utf-8"))
+    return [{**leak, "File": str(names[Path(leak["File"]).name]), "Fingerprint": ""} for leak in leaks]
 
+
+# ---------------------------------------------------------------- the result
 
 def short_name(resource: str) -> str:
     """Checkov writes "tasks.ansible.builtin.apt.Name of the task". Keep the module and the name."""
@@ -101,7 +155,7 @@ def short_name(resource: str) -> str:
     return f"{found[1]}: {found[2]}" if found else resource
 
 
-def sort_findings(policy: dict, reports: list[dict], leaks: list[dict], target: Path) -> dict:
+def sort_findings(policy: dict, reports: list[dict], leaks: list[dict], target: Path, own: list[dict] = ()) -> dict:
     """Split the raw results in three lists: blocking, reported only, secrets."""
     blocking, reported, passed = [], [], []
     for report in reports:
@@ -120,6 +174,12 @@ def sort_findings(policy: dict, reports: list[dict], leaks: list[dict], target: 
                     blocking.append({**item, "reason": reason})
                 elif state == "failed_checks":
                     reported.append(item)
+    for item in own:  # what DriftGuard read itself
+        reason = policy["blocking"].get(item["check"])
+        (blocking if reason else reported).append({**item, "reason": reason} if reason else item)
+    seen = {(item["file"], item["resource"], item["check"]) for item in blocking}
+    blocking = [item for item in blocking if not any(  # the same danger, already found by Checkov
+        (item["file"], item["resource"], other) in seen for other in policy["same_as"].get(item["check"], ()))]
     secrets = []
     for leak in leaks:
         file = Path(leak["File"])
@@ -137,18 +197,20 @@ def scan(settings: Settings, target: Path) -> dict:
     target = target.resolve()
     if not target.is_dir():
         raise ScanError(f"{target} is not a folder")
-    refuse_switches(target)
     started = time.perf_counter()
+    refuse_unreadable(target)
+    own = ansible_code.findings(target)
     folder = settings.data / "reports"
     folder.mkdir(parents=True, exist_ok=True)
     label = target.relative_to(settings.root).as_posix() if target.is_relative_to(settings.root) else target.name
     name = "scan-" + label.replace("/", "-")
     with ThreadPoolExecutor() as pool:  # the two scanners do not depend on each other
         checkov = pool.submit(run_checkov, settings.root, target)
-        gitleaks = pool.submit(run_gitleaks, settings.root, target, folder / f"{name}.gitleaks.json")
+        gitleaks = pool.submit(run_gitleaks, settings.root, target)
         reports, leaks = checkov.result(), gitleaks.result()
+    (folder / f"{name}.gitleaks.json").write_text(json.dumps(leaks, indent=2), encoding="utf-8")
     result = {"target": label, "result": "", "seconds": 0.0,
-              **sort_findings(load_policy(settings.root), reports, leaks, target)}
+              **sort_findings(load_policy(settings.root), reports, leaks, target, own)}
     result["result"] = "blocked" if result["blocking"] or result["secrets"] else "passed"
     result["seconds"] = round(time.perf_counter() - started, 1)
     result["files"] = [folder / f"{name}.json", folder / f"{name}.junit.xml"]
@@ -170,11 +232,14 @@ def scan_plan(settings: Settings, plan: dict) -> list[dict]:
         reports = ask_checkov(settings.root, Path(folder), "-f", str(file), "--framework", "terraform_plan")
     if not any(report.get("results") for report in reports):
         raise ScanError("Checkov could not read the plan")
-    problems = sort_findings(load_policy(settings.root), reports, [], settings.root)["blocking"]
+    policy = load_policy(settings.root)
+    problems = sort_findings(policy, reports, [], settings.root)["blocking"]
+    known = {(item["resource"], item["check"]) for item in problems}
     # A second opinion: what is critical when somebody does it by hand is not allowed in the code either.
     rules = Rules(settings.root / "rules" / "severity.yml")
     for change in planned_values(plan.get("planned_values", {}).get("root_module", {})):
-        if finding := rules.critical_value(change):
+        finding = rules.critical_value(change)
+        if finding and not any((change.address, other) in known for other in policy["same_as"][finding["rule"]]):
             problems.append({"check": finding["rule"], "resource": change.address, "reason": finding["title"]})
     return problems
 
@@ -183,16 +248,41 @@ def planned_values(module: dict) -> list[Change]:
     """Every final value of the plan, also inside modules, as if somebody had just written it."""
     changes = []
     for item in module.get("resources", []):
-        kind, values = item["type"], dict(item["values"])
-        if kind == "aws_vpc_security_group_ingress_rule" or (kind == "aws_security_group_rule" and values.get("type") == "ingress"):
-            # a rule outside its group: write it like the groups do, so the same severity rules can read it
-            values = {"ingress": [{"protocol": values.get("ip_protocol") or values.get("protocol"),
-                                   "from_port": values.get("from_port") or 0, "to_port": values.get("to_port") or 0,
-                                   "cidr_blocks": values.get("cidr_blocks") or as_list(values.get("cidr_ipv4")),
-                                   "ipv6_cidr_blocks": values.get("ipv6_cidr_blocks") or as_list(values.get("cidr_ipv6"))}]}
-            kind = "aws_security_group"
+        kind, values = as_group(item["type"], item["values"])
         changes += [Change(item["address"], kind, name, "changed", None, value) for name, value in values.items()]
     return changes + [change for child in module.get("child_modules", []) for change in planned_values(child)]
+
+
+def late_values(plan: dict, rules: Rules) -> dict[str, list[str]]:
+    """Values of the code that must be judged, but that Terraform only knows after the deployment.
+
+    Example: a policy that names a bucket which does not exist yet. In the plan its whole text is
+    "known after apply", so a dangerous right in it would be invisible.
+    """
+    written, late = written_values(plan.get("configuration", {}).get("root_module", {})), {}
+    for entry in plan.get("resource_changes", []):
+        kind, actions = entry["type"], entry["change"]["actions"]
+        if entry.get("mode") == "data" or not {"create", "update"} & set(actions):
+            continue
+        address = re.sub(r'\[(?:\d+|"(?:[^"\\]|\\.)*")\]', "", entry["address"])
+        names = []
+        for name, unknown in (entry["change"].get("after_unknown") or {}).items():
+            if name == "ingress" and isinstance(unknown, list):  # the group of a neighbour may be unknown, an address may not
+                unknown = [{key: value for key, value in part.items() if key in NETWORK} if isinstance(part, dict) else part for part in unknown]
+            judged = name in NETWORK if kind in RULE_KINDS else rules.judged_in_code(kind, name)
+            if judged and has_true(unknown) and name in written.get(address, {name}):  # not in the code: AWS decides it
+                names.append(name)
+        if names:
+            late[entry["address"]] = names
+    return late
+
+
+def written_values(module: dict, prefix: str = "") -> dict[str, set[str]]:
+    """{address: names of the values that the code sets}, also inside modules."""
+    found = {prefix + item["address"]: set(item.get("expressions", {})) for item in module.get("resources", [])}
+    for name, call in module.get("module_calls", {}).items():
+        found |= written_values(call.get("module", {}), f"{prefix}module.{name}.")
+    return found
 
 
 def write_junit(result: dict, path: Path) -> None:
