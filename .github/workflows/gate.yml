@@ -1,0 +1,63 @@
+name: Gate
+
+# Before deployment: safe code must pass, unsafe code and secrets must be blocked.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  gate:
+    name: Scan and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, for Gitleaks
+          persist-credentials: false
+
+      - name: Install the pinned tools
+        run: python3 tools/bootstrap.py
+
+      - name: Safe code must pass
+        run: .tools/venv/bin/driftguard scan
+
+      - name: Unsafe code must be blocked
+        run: |
+          code=0
+          .tools/venv/bin/driftguard scan examples/unsafe || code=$?
+          test "$code" -eq 1
+
+      - name: A leaked secret must be blocked
+        run: |
+          code=0
+          python3 tools/leak_demo.py || code=$?
+          test "$code" -eq 1
+
+      - name: No secret in the git history
+        run: .tools/bin/gitleaks git --no-banner --redact --ignore-gitleaks-allow --config rules/gitleaks.toml .
+
+      - name: Unit tests
+        run: .tools/venv/bin/python -m pytest
+
+      - name: Lint the Ansible playbook
+        run: |
+          .tools/bin/uv venv --quiet --python 3.13 .tools/ansible
+          .tools/bin/uv pip sync --quiet --python .tools/ansible/bin/python --require-hashes requirements/ansible.lock
+          PATH="$PWD/.tools/ansible/bin:$PATH" ansible-lint --offline --profile production lab/ansible/hardening.yml
+
+      - name: Keep the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-reports
+          path: |
+            data/reports/*.json
+            data/reports/*.xml

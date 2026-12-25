@@ -1,0 +1,40 @@
+name: Drift story
+
+# After deployment: the whole story, with a new AWS emulator inside the job.
+# No cloud account, no secret. A small stand-in answers instead of n8n.
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1" # every Monday at 05:17 UTC
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  story:
+    name: Deploy, change by hand, detect, approve, repair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned tools
+        run: python3 tools/bootstrap.py
+
+      - name: Play the whole story from zero
+        run: python3 tools/story.py --soar stand-in
+
+      - name: Keep the events and the incident
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: story
+          path: |
+            data/story-1/events.jsonl
+            data/story-1/incidents/

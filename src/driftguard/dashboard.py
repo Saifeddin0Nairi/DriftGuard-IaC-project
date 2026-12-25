@@ -67,7 +67,7 @@ def strip(checks: list[dict]) -> str:
 def bars(alerts: list[dict]) -> str:
     """Alerts by rule, the most frequent first."""
     count = Counter(alert["rule.name"] for alert in alerts)
-    top = max(count.values(), default=1)
+    top = max(5, *count.values()) if count else 5  # one alert must not look like a full bar
     rows = "".join(f'<div>{escape(name)}</div><div class="bar"><div style="width:{88 * number / top:.1f}%"></div><b>{number}</b></div>'
                    for name, number in count.most_common(8))
     return f'<div class="bars">{rows}</div>' if rows else "<p>No alert yet.</p>"
