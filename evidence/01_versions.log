@@ -1,0 +1,17 @@
+# evidence: 01_versions
+# phase: 0
+# proves: Every tool is installed in its pinned version and its checksum is verified
+# command: python tools/bootstrap.py --check
+# started: 2026-12-25T03:28:18+01:00
+# seconds: 9.8
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+TOOL        PINNED    CHECKSUM    ANSWER OF THE TOOL
+python      3.13      by uv       Python 3.13.18
+checkov     3.4.17    pip hashes  3.4.17
+uv          0.14.0    verified    uv 0.14.0 (5fa93ac02 2026-12-17 x86_64-pc-windows-msvc)
+terraform   1.17.3    verified    Terraform v1.17.3
+gitleaks    8.30.1    verified    8.30.1
+actionlint  1.7.12    verified    1.7.12
+tectonic    0.17.0    verified    Tectonic 0.17.0

@@ -1,0 +1,6 @@
+# DriftGuard always gives this file to Gitleaks. A .gitleaks.toml hidden in the scanned
+# folder can therefore not switch the rules off.
+title = "DriftGuard"
+
+[extend]
+useDefault = true

@@ -1,0 +1,89 @@
+"""Settings, and the lock that keeps DriftGuard away from a real AWS account."""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# The same rule is written in lab/terraform/variables.tf: two independent locks.
+LOCAL_ENDPOINT = re.compile(r"^http://(127\.0\.0\.1|localhost):[0-9]{1,5}$")
+
+# Nothing listens there. Terraform sends every request that is not local to this address,
+# so an AWS service that somebody forgot to redirect fails instead of leaving the computer.
+DEAD_PROXY = "http://127.0.0.1:9"
+
+FAKE_CREDENTIALS = {"aws_access_key_id": "testing", "aws_secret_access_key": "testing"}
+
+
+class DriftGuardError(Exception):
+    """A problem the user can understand and fix. Shown without a traceback."""
+
+
+class UnsafeEndpoint(DriftGuardError):
+    """The AWS address is not on this computer."""
+
+
+def require_local(url: str) -> str:
+    """Return the address if it is local. Stop everything if it is not."""
+    if not LOCAL_ENDPOINT.fullmatch(url or ""):
+        raise UnsafeEndpoint(
+            f"REFUSED: the AWS endpoint is {url or 'not set'}. DriftGuard only works with an "
+            "emulator on this computer, for example http://127.0.0.1:5000. Nothing was done.")
+    return url
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """Read KEY=value lines of a .env file. Comments and empty lines are ignored."""
+    values = {}
+    if path.exists():
+        for line in path.read_text("utf-8-sig").splitlines():
+            key, sign, value = line.partition("=")
+            if sign and not line.lstrip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Everything that can change from one computer to another."""
+
+    data: Path
+    endpoint: str
+    region: str = "eu-west-3"
+    n8n_url: str = ""
+    n8n_api_key: str = field(default="", repr=False)
+    webhook_url: str = ""
+    webhook_secret: str = field(default="", repr=False)
+    vault_url: str = ""
+    vault_token: str = field(default="", repr=False)
+
+    root: Path = ROOT
+
+    @property
+    def code(self) -> Path:
+        return self.root / "lab" / "terraform"
+
+    @property
+    def aws(self) -> dict:
+        """Arguments for boto3. The address is checked every time."""
+        return {"endpoint_url": require_local(self.endpoint), "region_name": self.region, **FAKE_CREDENTIALS}
+
+
+def load_settings() -> Settings:
+    """Environment variables win over the .env file."""
+    values = {**read_env_file(ROOT / ".env"), **{k: v for k, v in os.environ.items() if v}}
+    n8n = values.get("N8N_URL", "").rstrip("/")
+    webhook = values.get("DRIFTGUARD_WEBHOOK_URL") or (f"{n8n}/webhook/driftguard-alert" if n8n else "")
+    return Settings(
+        data=Path(values.get("DRIFTGUARD_DATA", ROOT / "data")).resolve(),
+        endpoint=values.get("DRIFTGUARD_AWS_ENDPOINT", "http://127.0.0.1:5000"),
+        n8n_url=n8n,
+        n8n_api_key=values.get("N8N_API_KEY", ""),
+        webhook_url=webhook,
+        webhook_secret=values.get("DRIFTGUARD_WEBHOOK_SECRET", ""),
+        vault_url=values.get("DRIFTGUARD_VAULT_URL", "").rstrip("/"),
+        vault_token=values.get("DRIFTGUARD_VAULT_TOKEN", ""),
+    )

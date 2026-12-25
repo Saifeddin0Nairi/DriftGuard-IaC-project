@@ -1,0 +1,9 @@
+# Same line ends on Windows and Linux
+* text=auto eol=lf
+
+# Evidence logs are hashed in evidence/INDEX.md: git must never change a byte
+evidence/*.log -text
+
+*.png binary
+*.pdf binary
+*.cmd text eol=crlf

@@ -1,0 +1,17 @@
+---
+# UNSAFE ON PURPOSE. This playbook exists to prove that the gate blocks it.
+- name: Install an agent without any verification
+  hosts: lab
+  become: true
+  tasks:
+    - name: Download the agent without encryption
+      ansible.builtin.get_url:
+        url: http://downloads.example.com/agent.deb
+        dest: /tmp/agent.deb
+        mode: "0644"
+        validate_certs: false
+
+    - name: Install it without checking the signature
+      ansible.builtin.apt:
+        deb: /tmp/agent.deb
+        allow_unauthenticated: true

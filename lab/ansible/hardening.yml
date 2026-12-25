@@ -1,0 +1,64 @@
+---
+# Small hardening playbook for a Debian or Ubuntu server.
+# It closes the usual doors: root login, passwords over SSH, missing security updates.
+- name: Harden a small Linux server
+  hosts: lab
+  become: true
+
+  tasks:
+    - name: Install the SSH server and automatic updates
+      ansible.builtin.apt:
+        name:
+          - openssh-server
+          - unattended-upgrades
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Refuse root login and passwords over SSH
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-driftguard.conf
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          X11Forwarding no
+          MaxAuthTries 3
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Restart SSH
+
+    - name: Install security updates every day
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Ignore network redirects and spoofed packets
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/90-driftguard.conf
+        content: |
+          net.ipv4.conf.all.accept_redirects = 0
+          net.ipv4.conf.all.send_redirects = 0
+          net.ipv4.conf.all.rp_filter = 1
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Keep the password file private
+      ansible.builtin.file:
+        path: /etc/shadow
+        owner: root
+        group: shadow
+        mode: "0640"
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.service:
+        name: ssh
+        state: restarted

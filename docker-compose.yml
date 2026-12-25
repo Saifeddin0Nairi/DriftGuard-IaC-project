@@ -1,0 +1,30 @@
+# Local services of the DriftGuard lab. Every port listens on 127.0.0.1 only.
+#
+#   docker compose up -d moto                    the AWS emulator (always needed)
+#   docker compose --profile vault up -d         + HashiCorp Vault, development mode
+#   docker compose --profile dashboard up -d     + Elasticsearch and Kibana
+#
+# "driftguard lab up" runs the first command for you.
+name: driftguard
+
+services:
+  moto:
+    image: motoserver/moto:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219
+    ports: ["127.0.0.1:${MOTO_PORT:-5000}:5000"]
+    environment:
+      MOTO_IAM_LOAD_MANAGED_POLICIES: "true" # AdministratorAccess and the others exist, like in AWS
+    # Moto keeps everything in memory: a restart gives an empty cloud.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/moto-api/config', timeout=2)"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+
+  vault:
+    profiles: ["vault"]
+    image: hashicorp/vault:2.2.3@sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f
+    ports: ["127.0.0.1:${VAULT_PORT:-8201}:8200"]
+    cap_add: ["IPC_LOCK"]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-}
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200

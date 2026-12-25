@@ -1,0 +1,46 @@
+# evidence: 04_scan_unsafe
+# phase: 1
+# proves: Unsafe code is blocked, with a reason for each problem (exit code 1)
+# command: driftguard scan examples/unsafe
+# started: 2026-12-25T03:28:18+01:00
+# seconds: 9.9
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+Scan of examples/unsafe with Checkov and Gitleaks, 9.2 s
+
+CHECK                     WHERE
+CKV_AWS_24                main.tf:19  aws_security_group.admin
+    why: SSH open to the internet. Robots try passwords on port 22 all day.
+CKV_AWS_25                main.tf:19  aws_security_group.admin
+    why: Remote Desktop open to the internet, a common way in for ransomware.
+CKV2_AWS_6                main.tf:41  aws_s3_bucket.reports
+    why: The bucket has no public access block. One mistake can publish every file.
+CKV_AWS_53                main.tf:45  aws_s3_bucket_public_access_block.reports
+    why: Public access lists are accepted on the bucket.
+CKV_AWS_54                main.tf:45  aws_s3_bucket_public_access_block.reports
+    why: A public policy is accepted on the bucket.
+CKV_AWS_55                main.tf:45  aws_s3_bucket_public_access_block.reports
+    why: Existing public access lists stay active on the bucket.
+CKV_AWS_56                main.tf:45  aws_s3_bucket_public_access_block.reports
+    why: A public bucket stays open to other accounts.
+CKV_AWS_70                main.tf:53  aws_s3_bucket_policy.reports
+    why: The bucket policy allows anyone to act on the files.
+CKV_AWS_62                main.tf:80  aws_iam_role_policy.app
+    why: The IAM policy gives full administrator rights.
+CKV_AWS_60                main.tf:67  aws_iam_role.app
+    why: Any AWS account can use this role.
+CKV_ANSIBLE_2             playbook.yml:7  get_url: Download the agent without encryption
+    why: A file is downloaded without checking the certificate of the server.
+CKV_ANSIBLE_5             playbook.yml:14  apt: Install it without checking the signature
+    why: A package is installed without checking its signature.
+CKV2_ANSIBLE_2            playbook.yml:7  get_url: Download the agent without encryption
+    why: A file is downloaded without encryption and can be replaced on the way.
+
+Reported, but not blocking: 17 result(s) of 17 check(s)
+    CKV2_AWS_11, CKV2_AWS_12, CKV2_AWS_40, CKV2_AWS_5, CKV2_AWS_61, CKV2_AWS_62
+    CKV_AWS_144, CKV_AWS_145, CKV_AWS_18, CKV_AWS_21, CKV_AWS_286, CKV_AWS_287
+    CKV_AWS_288, CKV_AWS_289, CKV_AWS_290, CKV_AWS_355, CKV_AWS_63
+Reports: scan-examples-unsafe.json, scan-examples-unsafe.junit.xml (folder data/reports)
+
+BLOCKED: 13 unsafe setting(s) and 0 secret(s) must be fixed before deployment
