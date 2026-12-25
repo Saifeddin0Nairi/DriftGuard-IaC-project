@@ -447,7 +447,7 @@ Terraform says \emph{what} changed. The rules say \emph{how serious} it is. They
 
 \begin{table}[!htb]
 \begin{purpletable}
-\begin{tabularx}{\linewidth}{YP{24mm}P{26mm}}
+\begin{tabularx}{\linewidth}{YP{24mm}P{33mm}}
 \headrow{\h{Manual change} & \h{Severity} & \h{Rule}}
 Administration or database port open to the internet & Critical & DG-NET-01\\
 Bucket open to anyone, or its protection removed & Critical & DG-S3-01, 02, 03\\
@@ -464,7 +464,7 @@ Only a label changed & Low & DG-ANY-03\\
 
 \subsection{The alert in n8n}
 
-The workflow has three parts: receive, decide, answer (Figure~\ref{fig:canvas}). The webhook only accepts a request with a secret header~\cite{n8nwebhook}. The answer goes back on the same connection, so n8n never needs to open a connection to the computer of DriftGuard. Figure~\ref{fig:n8n} shows what n8n really did for one alert.
+The workflow has three parts: receive, decide, answer (Figure~\ref{fig:canvas}). The webhook only accepts a request with a secret header~\cite{n8nwebhook}. The answer goes back on the same connection, so n8n never has to reach the computer of DriftGuard. Figure~\ref{fig:n8n} shows one alert in a throwaway container. The whole story also passed in the author's own n8n, where one command installed the workflow (evidence 34 to 36).
 
 \begin{figure}[!htb]
 \centering\canvas{18_n8n_canvas}
@@ -545,6 +545,7 @@ O3 & Public bucket, changed role, two other groups & All found & 15\\
 O3 & Ten checks without any change & Ten times clean, no alert & 11\\
 O3 & Restart of the emulator & One message, no false alert & 16\\
 O4 & Nine requests to the n8n workflow & Four right decisions, five refusals & 19\\
+O4 & Story with the author's own n8n & Passed, installed with one command & 34, 35, 36\\
 O4 & Change of the secret in Vault & Works without touching the code & 30\\
 O5 & Repair without approval & Refused, SSH still open in the cloud & 22, 28\\
 O5 & Whole story, twice from zero & Passed two times & 28\\
@@ -644,7 +645,7 @@ Coverage & The inventory knows three types of resources. & Add the types that th
 Repair & Terraform cannot restore a setting that is not in the code. & Write every important setting in the code\\
 Approval & The approval is a line in a local file. A person who can write this file could forge it. & Use the company login and a signed approval\\
 Terraform state & If somebody runs Terraform outside DriftGuard, a change can be accepted by mistake. & Only the pipeline runs Terraform, with a shared and locked state\\
-n8n & Tested on a real n8n in a separate container. The API installer only met a fake API. & Install it in the n8n of the SOC, and add a message to the team\\
+n8n & The workflow was tested with one version of n8n (2.44.7), and it does not contact anybody. & Install it in the n8n of the SOC, and add a message to the team\\
 Pipelines & Checked with actionlint and on a local Ubuntu, but not run on GitHub yet. & Publish the project and look at the first run\\
 AWS provider & The version stays at 6.22.1 because of the emulator. & Use the current version with a real account\\
 \end{tabularx}

@@ -17,10 +17,16 @@ flowchart LR
 
 ## Install it with the API
 
-1. In n8n: Settings > n8n API > Create an API key.
+1. In n8n: Settings > n8n API > Create API key. Choose "Custom" and tick only these 8 rights:
+   - `workflow:create`, `workflow:list`, `workflow:update`, `workflow:activate`
+   - `credential:create`, `credential:list`, `credential:update`
+   - `execution:read`
 2. Write the address and the key in `.env` (see `.env.example`). An address without HTTPS is refused if it is not on
    this computer.
 3. Run `driftguard soar install`.
+
+The alerts do not use this key: they use the secret of the webhook. The key is only needed for the installation and for
+`driftguard soar show`, so it can have a short life.
 
 ## Install it by hand
 

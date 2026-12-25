@@ -1,0 +1,31 @@
+# evidence: 35_own_n8n_story
+# phase: 3
+# proves: The whole story from zero, and the author's own n8n handles the alert
+# command: python tools/story.py
+# started: 2026-12-25T08:43:11+01:00
+# seconds: 133.8
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+From zero: empty cloud, no state, no incident
+1. Safe code passes the gate, the lab is deployed      OK     exit 0   60.1 s
+      > driftguard deploy
+2. The first check is clean                            OK     exit 0    9.6 s
+      > driftguard detect
+3. Somebody opens SSH to 0.0.0.0/0 by hand             OK     exit 0    1.2 s
+      > python tools/manual_change.py open-ssh
+      checked in the cloud: SSH is open to the internet
+4. The next check finds it: critical, alert sent       OK     exit 2   13.2 s
+      > driftguard detect
+      n8n answered: approval_required, priority P1, ticket N8N-111
+5. A repair without approval is refused                OK     exit 1    0.4 s
+      > driftguard repair INC-0001
+      checked in the cloud: nothing was repaired, SSH is still open
+6. A human approves (played by this script)            OK     exit 0    0.4 s
+      > driftguard approve INC-0001 --by story-script --yes
+7. Terraform restores the safe rule                    OK     exit 0   37.0 s
+      > driftguard repair INC-0001
+      checked in the cloud: SSH is closed to the internet
+8. The next check is clean                             OK     exit 0    9.5 s
+      > driftguard detect
+PASSED in 133 s

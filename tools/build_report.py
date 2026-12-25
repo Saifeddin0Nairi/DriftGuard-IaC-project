@@ -70,7 +70,11 @@ def main() -> int:
     pages.mkdir(parents=True)
     document = pypdfium2.PdfDocument(PDF)
     for number, sheet in enumerate(document, 1):
-        sheet.render(scale=1.4).to_pil().save(pages / f"page_{number:02d}.png")
+        picture = sheet.render(scale=1.4).to_pil()
+        picture.save(pages / f"page_{number:02d}.png")
+        width, height = picture.size  # LaTeX does not always warn when a figure is cut by the end of the page
+        if picture.convert("L").crop((0, int(height * 0.965), width, height)).getextrema()[0] < 200:
+            print(f"look at this: something runs into the bottom margin of page {number}")
     print(f"{PDF.relative_to(ROOT)}: {len(pypdf.PdfReader(PDF).pages)} pages, images of the pages in data/report-pages")
     return 0
 

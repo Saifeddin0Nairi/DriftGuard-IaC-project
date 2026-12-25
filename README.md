@@ -83,7 +83,7 @@ not promises for a real account.
 | SSH opened to 0.0.0.0/0 by hand | Found, critical |
 | Public bucket, changed IAM policy, hidden security group | All found |
 | Repair without approval | Refused, checked in the cloud itself |
-| Whole story from zero | Passed twice |
+| Whole story from zero | Passed twice, then once more with the author's own n8n |
 
 Every result has its command, output, exit code and image in the [evidence index](evidence/INDEX.md).
 
@@ -106,9 +106,9 @@ Every result has its command, output, exit code and image in the [evidence index
 All three are optional.
 
 - **n8n.** Copy `.env.example` to `.env`, write the address and an API key, then run `driftguard soar install`. It
-  creates one workflow and one credential whose names start with "DriftGuard", and changes nothing else. You can also
-  import [`soar/driftguard-alert.workflow.json`](soar/driftguard-alert.workflow.json) by hand: see
-  [`soar/README.md`](soar/README.md).
+  creates one workflow and one credential whose names start with "DriftGuard", and changes nothing else.
+  [`soar/README.md`](soar/README.md) lists the 8 rights that the key needs, and explains how to import
+  [the workflow](soar/driftguard-alert.workflow.json) by hand.
 - **Vault.** Set `DRIFTGUARD_VAULT_URL` and `DRIFTGUARD_VAULT_TOKEN`. `python tools/vault_demo.py` shows a change of the
   secret without any change in the code.
 - **Elasticsearch and Kibana.** `python tools/siem_demo.py up` loads the events. They already use the field names of the
@@ -132,8 +132,8 @@ port to `127.0.0.1`.
 
 - It works only with a local AWS emulator, on purpose. AWS can behave differently.
 - The GitHub workflows have not run on GitHub yet. Their steps passed in a local Ubuntu container.
-- The n8n workflow was tested on a real n8n 2.44.7 in a throwaway container. `driftguard soar install`, which uses the
-  API of n8n, was only tested against a small fake API.
+- The n8n workflow was tested on two servers with the same version (2.44.7): a throwaway container, and the author's own
+  n8n, where `driftguard soar install` added it with the API.
 - The gate knows many tricks, but not all. Gitleaks finds secrets by their form or by their name: a password in a
   setting with an unusual name can pass. Checkov has few checks for Ansible: they look at downloads and packages, not
   at the SSH settings of a server.

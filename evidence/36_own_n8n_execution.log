@@ -1,0 +1,19 @@
+# evidence: 36_own_n8n_execution
+# phase: 3
+# proves: What the author's own n8n did for an alert, node by node, read with the API of n8n
+# command: driftguard soar show INC-0001
+# started: 2026-12-25T08:47:45+01:00
+# seconds: 0.4
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+INC-0001, read with the API of n8n
+n8n execution 112: success, started 2026-12-25T07:47:44
+  1. Receive the alert           success (0 ms)
+  2. Is it a DriftGuard alert?   success (8 ms)
+  3. How serious?                success (10 ms)
+  4. Critical: approve now       success (0 ms)
+  5. Write the ticket            success (12 ms)
+  6. Send the decision back      success (5 ms)
+  received: INC-0001, critical, added tcp 22 from 0.0.0.0/0
+  decided:  approval_required, P1, ticket N8N-112

@@ -118,9 +118,21 @@ GROUPS = {
         ("33_workflow_steps", 6, "actionlint finds no error, and the steps of both GitHub workflows pass in a local Ubuntu "
          "container (they have not run on GitHub yet)", 0, "python tools/workflow_test.py"),
     ]),
+    "own_n8n": ("in order", [  # needs the address and an API key of your own n8n in .env
+        ("34_own_n8n_install", 3, "The installer adds the secret and the workflow to the author's own n8n, with the API of n8n", 0,
+         "driftguard soar install"),
+        ("35_own_n8n_story", 3, "The whole story from zero, and the author's own n8n handles the alert", 0, "python tools/story.py"),
+        prepare("python tools/reset_lab.py"),
+        prepare("driftguard lab up"),
+        prepare("driftguard deploy"),
+        prepare("python tools/manual_change.py open-ssh"),
+        prepare("driftguard detect"),
+        ("36_own_n8n_execution", 3, "What the author's own n8n did for an alert, node by node, read with the API of n8n", 0,
+         "driftguard soar show INC-0001"),
+    ]),
     "final": ("in order", [
-        ("34_unit_tests", 7, "All unit tests pass", 0, "pytest"),
-        ("35_final_check", 7, "The final check of the whole project", 0, "python tools/final_check.py"),
+        ("37_unit_tests", 7, "All unit tests pass", 0, "pytest"),
+        ("38_final_check", 7, "The final check of the whole project", 0, "python tools/final_check.py"),
     ]),
 }
 
