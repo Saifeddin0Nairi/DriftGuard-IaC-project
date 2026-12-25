@@ -2,24 +2,25 @@
 # phase: 6
 # proves: actionlint finds no error, and the steps of both GitHub workflows pass in a local Ubuntu container (they have not run on GitHub yet)
 # command: python tools/workflow_test.py
-# started: 2026-12-25T05:21:42+01:00
-# seconds: 300.8
+# started: 2026-12-25T21:22:43+01:00
+# seconds: 484.2
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
 actionlint on .github/workflows: no error
 
-gate.yml: the run steps on Ubuntu 24.04.5 LTS, commit 33d83e0
-1. Install the pinned tools            OK      61 s
-2. Safe code must pass                 OK      6 s
-3. Unsafe code must be blocked         OK      10 s
-4. A leaked secret must be blocked     OK      9 s
-5. No secret in the git history        OK      0 s
-6. Unit tests                          OK      10 s
-7. Lint the Ansible playbook           OK      14 s
+gate.yml: the run steps on Ubuntu 24.04.5 LTS, commit 0dddb88
+1. Install the pinned tools            OK      68 s
+2. Safe code must pass                 OK      3 s
+3. Unsafe code must be blocked         OK      3 s
+4. A leaked secret must be blocked     OK      10 s
+5. No secret in the git history        OK      1 s
+6. Unit tests                          OK      14 s
+7. Lint the Ansible playbook           OK      20 s
 gate.yml: PASSED
 
-drift.yml: the run steps on Ubuntu 24.04.5 LTS, commit 33d83e0
-1. Install the pinned tools            OK      77 s
-2. Play the whole story from zero      OK      160 s
+drift.yml: the run steps on Ubuntu 24.04.5 LTS, commit 0dddb88
+1. Install the pinned tools            OK      86 s
+2. Play the whole story from zero      OK      187 s
+3. Attack the gate and the deployment  OK      90 s
 drift.yml: PASSED
