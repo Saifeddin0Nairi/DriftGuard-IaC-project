@@ -15,7 +15,7 @@
 \usepackage[a4paper,left=25mm,right=25mm,top=26mm,bottom=24mm,headheight=14pt]{geometry}
 \usepackage[table]{xcolor}
 \usepackage{graphicx,booktabs,tabularx,array,colortbl,enumitem,titlesec,titletoc,fancyhdr,caption,float,microtype}
-\usepackage{listings,tikz,pgfplots,needspace,etoolbox}
+\usepackage{listings,tikz,pgfplots,needspace,etoolbox,adjustbox}
 \usepackage[hidelinks,pdftitle={DriftGuard},pdfauthor={Saif Eddin Nairi}]{hyperref}
 \usepackage{xurl}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
@@ -38,7 +38,7 @@
 \titleformat{\subsection}{\head\bfseries\large\color{violetdark}}{\thesubsection}{0.6em}{}
 \titlespacing*{\section}{0pt}{20pt}{8pt}
 \titlespacing*{\subsection}{0pt}{11pt}{3pt}
-\preto\section{\needspace{9\baselineskip}}
+\preto\section{\needspace{13\baselineskip}}
 \preto\subsection{\needspace{6\baselineskip}}
 \setlength{\parindent}{0pt}
 \setlength{\textfloatsep}{12pt plus 2pt minus 3pt}
@@ -66,6 +66,8 @@
 
 % Evidence image, by the name of its file
 \newcommand{\evidence}[2][\linewidth]{\includegraphics[width=#1]{#2.png}}
+% The picture of the n8n editor has a wide empty border: show the middle only
+\newcommand{\canvas}[1]{\adjincludegraphics[width=0.84\linewidth,trim={.085\width} {.045\height} {.085\width} {.07\height},clip]{#1.png}}
 \newcommand{\code}[1]{\texttt{#1}}
 \lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{violetlight},frame=single,rulecolor=\color{violetmid},
   framesep=6pt,xleftmargin=8pt,xrightmargin=8pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false}
@@ -99,7 +101,7 @@
 
 {\head\large
 \renewcommand{\arraystretch}{1.7}\arrayrulecolor{violetmid}
-\begin{tabular}{@{}P{38mm}P{110mm}@{}}
+\begin{tabular}{{}P{38mm}P{110mm}@{}}
 \textcolor{violet}{\bfseries Author} & Saif Eddin Nairi\\\hline
 \textcolor{violet}{\bfseries Role} & Cybersecurity engineering student\\\hline
 \textcolor{violet}{\bfseries School} & EPI Digital School, Sousse\\\hline
@@ -119,6 +121,7 @@ No real cloud account was used.}
 \makeatletter\begingroup\small\setlength{\parskip}{0pt}\linespread{0.98}\selectfont
 \titlecontents{section}[0pt]{\addvspace{5pt}\head\bfseries\color{violetdark}}{\contentslabel[\thecontentslabel]{0pt}\hspace*{1.6em}}{}{\hfill\contentspage}
 \titlecontents{subsection}[1.6em]{\head\color{ink}\addvspace{1pt}}{\makebox[2.4em][l]{\thecontentslabel}}{}{\titlerule*[6pt]{.}\contentspage}
+\contentsmargin{0pt}
 \@starttoc{toc}
 \endgroup\makeatother
 \clearpage
@@ -161,7 +164,7 @@ Slow repair & In cloud accounts of third parties, half of the weak passwords and
 
 How can a team stop unsafe code before deployment, and notice unsafe manual changes after deployment, without giving a machine the right to change the infrastructure alone?
 
-DriftGuard is a small answer to this question. It is a command-line tool written in Python. It connects well-known open tools, adds the missing decisions between them, and keeps a human in control of every repair.
+DriftGuard is a small answer to this question. It is a command-line tool written in Python. It connects well-known open tools, adds the missing decisions between them, and keeps a human in control of every repair. The gate reads Terraform and Ansible code. The watch after deployment concerns the resources that Terraform creates.
 
 % ================================================================ 2
 \section{Objectives and tools}
@@ -262,11 +265,11 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
 
 \subsection{Components after deployment}
 
-\textbf{Detector.} Its role is to find and to score manual changes. It receives the expected settings from Terraform and the real settings from the cloud. It sends one line per check to the events file, and a list of findings to the incident. Terraform finds a change, but it cannot say if the change is dangerous. The detector adds this answer with a file of sixteen rules.
+\textbf{Detector.} Its role is to find and to score manual changes. It receives the expected settings from Terraform and the real settings from the cloud. It sends one line per check to the events file, and a list of findings to the incident. Terraform finds a change, but it cannot say if the change is dangerous. The detector adds this answer with a file of seventeen rules.
 
 \textbf{Incident.} Its role is to remember one problem from the first alert to the end. It receives the findings, the decision of n8n and the approval. It sends the alert to n8n and the order to Terraform. It is a simple JSON file, so an auditor can read it without any tool.
 
-\textbf{n8n.} Its role is to represent the SOC. It receives the alert and sends back a decision, a priority and the text of a ticket in the same answer. It was chosen because a SOC team can change the workflow with the mouse, without touching the code of DriftGuard.
+\textbf{n8n.} Its role is to represent the SOC. It receives the alert and sends back a decision, a priority and the text of a ticket in the same answer. It was chosen because a SOC team can change the workflow with the mouse, without touching the code of DriftGuard. The workflow does not contact anybody yet: an e-mail or a chat message is the next node to add.
 
 \textbf{Vault.} Its role is to keep the secret that protects the webhook of n8n. It receives a token that can only read this one secret. It sends the secret each time an alert leaves, so a new secret works without a restart. Vault is optional: without it, the secret comes from a local file that is never published.
 
@@ -276,6 +279,8 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
 \section{Workflow}
 
 \subsection{Before deployment}
+
+Figure~\ref{fig:before} shows the way of the code from the developer to the cloud.
 
 \begin{figure}[H]
 \centering
@@ -304,13 +309,15 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
   \item Checkov and Gitleaks read the code at the same time. The first looks for unsafe settings, the second for secrets.
   \item The gate compares the results with its policy. Fifteen checks can block. The others are only reported, for example cross-region replication, which makes no sense in a small lab.
   \item If there is a problem, the deployment stops. The developer receives the file, the line and the reason.
-  \item If the code is safe, Terraform deploys it. The plan that was checked is the plan that is applied.
+  \item If the code is safe, Terraform calculates the final plan. The gate scans this plan again, and exactly this plan is applied.
   \item The baseline is stored. AWS fills in some values by itself after a deployment. DriftGuard saves them once, because otherwise they would look like manual changes later.
 \end{enumerate}
 
 \subsection{After deployment}
 
-\begin{figure}[H]
+Figure~\ref{fig:after} shows the circle that starts again after each check.
+
+\begin{figure}[!htb]
 \centering
 \begin{tikzpicture}
   \node[box] (tim) at (0,0) {Timer};
@@ -341,7 +348,7 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
   \item If something changed, the rules give a severity and a reason.
   \item An incident is opened. If the same change is seen again, there is no second alert.
   \item n8n receives the alert, checks the secret header, and answers with a priority and a ticket.
-  \item A human reads the ticket and decides. Without an approval, nothing changes in the cloud.
+  \item A human reads the ticket and decides. Without an approval, nothing changes in the cloud. The human can also accept the change, with a reason. The code must then follow.
   \item After an approval, Terraform restores only the resources of this incident.
   \item A last check verifies each value. The incident is closed only if everything is as before.
 \end{enumerate}
@@ -352,12 +359,13 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
 
 The lab is small, but each resource has a protection that somebody could remove by hand.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{P{44mm}Y}
 \headrow{\h{Resource} & \h{Protection written in the code}}
 Virtual network (VPC) & One private address range for the lab\\
 Security group \code{web} & Only HTTPS is open to the internet\\
+Default security group & Closed: no rule at all\\
 Security group \code{admin} & SSH only from the internal network \code{10.20.0.0/24}\\
 Storage bucket (S3) & No public access, encryption, old versions kept, no connection without encryption\\
 Access role (IAM) & One action on one folder. Any other policy on the role counts as drift\\
@@ -371,8 +379,9 @@ The rules of a security group are written inside the group. The documentation of
 
 \subsection{The gate}
 
-The policy is a short YAML file. Each blocking check has a reason in plain words, because a developer accepts a refusal more easily when the reason is clear.
+The policy is a short YAML file. Each blocking check has a reason in plain words, because a developer accepts a refusal more easily when the reason is clear. Figure~\ref{fig:unsafe} shows the answer for the unsafe example.
 
+\needspace{6\baselineskip}
 \begin{lstlisting}
 blocking:
   - id: CKV_AWS_24
@@ -380,24 +389,26 @@ blocking:
 \end{lstlisting}
 
 \begin{figure}[!htb]
-\centering\evidence[0.93\linewidth]{04_scan_unsafe}
-\caption{Evidence 04. The gate blocks the unsafe example and gives a reason for each problem}\label{fig:unsafe}
+\centering\evidence[0.84\linewidth]{03_scan_unsafe}
+\caption{Evidence 03. The gate blocks the unsafe example and gives a reason for each problem}\label{fig:unsafe}
 \end{figure}
 
-A gate is only useful if nobody can walk around it. Four details make this difficult:
+A gate is only useful if nobody can walk around it. The first version was attacked in twenty-six ways with the real tools, and by an independent review of the code. Half of the attacks worked. They had four causes:
 
 \begin{itemize}
-  \item If a scanner crashes or cannot read a file, the result is an error and never ``passed''.
-  \item A comment in the code can normally switch a Checkov check off. Here, a blocking check that was skipped still blocks.
-  \item A configuration file hidden in the scanned folder is refused, because it could remove checks.
-  \item The value of a secret is never printed and never saved in a report.
+  \item \textbf{Settings from outside.} A configuration file, an environment variable or an ignore file could switch a check off. The gate now ignores them or refuses the folder.
+  \item \textbf{Files that Checkov does not read.} Terraform also accepts files in JSON syntax. The gate now refuses them.
+  \item \textbf{Hidden values.} For example, \code{base64decode("MC4wLjAuMC8w")} is \code{0.0.0.0/0}. The gate now scans the final plan too, where every value is calculated, and judges it with the severity rules of the detector.
+  \item \textbf{Simple passwords.} Gitleaks looks for random keys. A new rule also looks at the name of the setting.
 \end{itemize}
+
+All twenty-six attacks are now stopped (evidence 06 and 07). The gate also \emph{fails closed}: if a scanner crashes or cannot read a file, the result is an error and never ``passed''. The value of a secret is never printed.
 
 \subsection{The detector}
 
 Each check has one of four answers. The exit code lets another program react without reading the text.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{P{38mm}YP{20mm}}
 \headrow{\h{Answer} & \h{Meaning} & \h{Exit code}}
@@ -415,8 +426,8 @@ The last answer avoids a classic trap. After a restart the emulator is empty, an
 \textbf{False alerts.} Terraform keeps its own list of changes in the field \code{resource\_drift}~\cite{tfjson}. Just after a deployment, this list was not empty, although nobody had changed anything. Figure~\ref{fig:baseline} shows the problem and the solution: DriftGuard stores a baseline once, right after the deployment.
 
 \begin{figure}[!htb]
-\centering\evidence[0.93\linewidth]{20_baseline_before_after}
-\caption{Evidence 20. Before and after the baseline: the false alerts disappear}\label{fig:baseline}
+\centering\evidence[0.84\linewidth]{17_baseline_before_after}
+\caption{Evidence 17. Before and after the baseline: the false alerts disappear}\label{fig:baseline}
 \end{figure}
 
 \textbf{Echoes.} One manual change is sometimes visible in two resources. For example, a new bucket policy appears in the policy and in the bucket. DriftGuard drops the second one, except when it shows something more serious.
@@ -427,34 +438,45 @@ The last answer avoids a classic trap. After a restart the emulator is empty, an
 
 Terraform says \emph{what} changed. The rules say \emph{how serious} it is. They are read from top to bottom and the first match wins, like in a firewall. When it makes sense, a rule also gives the MITRE ATT\&CK technique, for example T1686.001 for a cloud firewall~\cite{mitre}.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{YP{24mm}P{26mm}}
 \headrow{\h{Manual change} & \h{Severity} & \h{Rule}}
-SSH or Remote Desktop open to the whole internet & Critical & DG-NET-01\\
+Administration or database port open to the internet & Critical & DG-NET-01\\
 Bucket open to anyone, or its protection removed & Critical & DG-S3-01, 02, 03\\
-Role with administrator rights, or usable by anyone & Critical & DG-IAM-01, 02, 03\\
+Files of a bucket copied to another place & Critical & DG-S3-06\\
+Administrator rights, or a role that anyone can use & Critical & DG-IAM-01, 02, 03\\
 Another port open to the internet & High & DG-NET-02\\
 Resource created or deleted by hand & High & DG-NEW-01, ANY-01\\
 Another network rule changed & Medium & DG-NET-03\\
 Only a label changed & Low & DG-ANY-03\\
 \end{tabularx}
 \end{purpletable}
-\caption{Examples from the sixteen severity rules}
+\caption{Examples from the seventeen severity rules}
 \end{table}
 
 \subsection{The alert in n8n}
 
-The workflow has three parts: receive, decide, answer. The webhook only accepts a request with a secret header~\cite{n8nwebhook}. The answer goes back on the same connection, so n8n never needs to open a connection to the computer of DriftGuard. Figure~\ref{fig:n8n} shows what n8n really did for one alert.
+The workflow has three parts: receive, decide, answer (Figure~\ref{fig:canvas}). The webhook only accepts a request with a secret header~\cite{n8nwebhook}. The answer goes back on the same connection, so n8n never needs to open a connection to the computer of DriftGuard. Figure~\ref{fig:n8n} shows what n8n really did for one alert.
 
 \begin{figure}[!htb]
-\centering\evidence[0.93\linewidth]{24_n8n_execution}
-\caption{Evidence 24. The steps of the workflow for incident INC-0001}\label{fig:n8n}
+\centering\canvas{18_n8n_canvas}
+\caption{Evidence 18. The workflow in the editor of n8n. The red mark means that the exported file contains no credential}\label{fig:canvas}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering\evidence[0.84\linewidth]{21_n8n_execution}
+\caption{Evidence 21. The steps of the workflow for incident INC-0001}\label{fig:n8n}
 \end{figure}
 
 \subsection{Approval and repair}
 
-A repair is the most dangerous moment, because the tool writes in the cloud. It must pass five conditions:
+\begin{figure}[!htb]
+\centering\evidence[0.84\linewidth]{22_repair_refused}
+\caption{Evidence 22. Without an approval, the repair is refused}\label{fig:refused}
+\end{figure}
+
+A repair is the most dangerous moment, because the tool writes in the cloud. Without an approval it is refused (Figure~\ref{fig:refused}). It must pass five conditions:
 
 \begin{enumerate}
   \item The incident was approved by a human, and the name is written in the incident.
@@ -464,14 +486,20 @@ A repair is the most dangerous moment, because the tool writes in the cloud. It 
   \item After the repair, each value is read again. If one is not restored, the incident stays open.
 \end{enumerate}
 
+The last condition is important, because Terraform can only restore what the code describes. In one test, somebody added a copy rule: every new file of the bucket went to another account. DriftGuard found it, but Terraform had no code for it. After a repair, Terraform even considers the bad value as normal. DriftGuard compares with the value from before the incident, says that a human must finish the work, and keeps the incident open (evidence 26).
+
+For the same reason, \code{driftguard deploy} refuses to run while there is drift. A normal deployment would overwrite the manual change, and this would be a repair without approval. If the team wants to keep the change, a human can accept it with a reason, and then write it in the code.
+
+\subsection{Secret and history}
+
+The secret of the webhook can stay in Vault. DriftGuard receives a token that is valid for one hour and can only read this one secret. In the test, the secret was changed in n8n and in Vault. The old one was refused, the new one was accepted, and no file of DriftGuard was modified (evidence 30).
+
+Every check, alert, refusal and repair is saved with the field names of the Elastic Common Schema. The dashboard of Figure~\ref{fig:dashboard} is made from this file. Kibana reads the same file without any translation (evidence 32).
+
 \begin{figure}[!htb]
-\centering\evidence[0.93\linewidth]{25_repair_refused}
-\caption{Evidence 25. Without an approval, the repair is refused}\label{fig:refused}
+\centering\evidence[0.8\linewidth]{31_dashboard}
+\caption{Evidence 31. The dashboard after the tests: checks, alerts by rule and incidents}\label{fig:dashboard}
 \end{figure}
-
-The last condition is important. Terraform can only restore what the code describes. During the tests, a public access list on the bucket was found, but Terraform had no code for it. Terraform alone then considers the bad value as normal. DriftGuard compares with the value from before the incident, says clearly that a human must finish the work, and keeps the incident open.
-
-For the same reason, \code{driftguard deploy} refuses to run while there is drift. A normal deployment would overwrite the manual change, and this would be a repair without approval.
 
 \subsection{Three locks against a real account}
 
@@ -479,36 +507,42 @@ DriftGuard has the power to change a cloud. In this project it must never reach 
 
 \begin{itemize}
   \item \textbf{In DriftGuard:} every command refuses an address that is not on this computer.
-  \item \textbf{In the Terraform code:} the same rule is written again, so Terraform alone refuses too.
+  \item \textbf{In the Terraform code:} the same rule is written again, so Terraform alone refuses too. The keys in the code are fake, so a real AWS profile on the computer is never used.
   \item \textbf{On the network:} Terraform sends every request that is not local to an address where nothing listens.
 \end{itemize}
 
+Figure~\ref{fig:local} shows the test of the three locks. In its last part, one service is forgotten on purpose, and its requests are stopped on the computer.
+
 \begin{figure}[!htb]
-\centering\evidence[0.93\linewidth]{15_local_only}
-\caption{Evidence 15. Real AWS addresses are refused and all the traffic stays local}\label{fig:local}
+\centering\evidence[0.84\linewidth]{12_local_only}
+\caption{Evidence 12. Real AWS addresses are refused and all the traffic stays local}\label{fig:local}
 \end{figure}
 % ================================================================ 6
 \section{Tests and results}
 
 \subsection{Summary}
 
-Every test was run with the real commands. The number is the one of the evidence file, which contains the complete output, the exit code and the time.
+Every test was run with the real commands. The last column gives the number of the evidence file, with the complete output.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{P{9mm}YYP{17mm}}
 \headrow{\h{Goal} & \h{Test} & \h{Result} & \h{Evidence}}
-O1 & Scan of the safe code & Passed, exit code 0 & 03\\
-O1 & Scan of the unsafe example & Blocked, 13 reasons, exit code 1 & 04\\
-O2 & Random key in a temporary copy & Blocked, key hidden, copy deleted & 05\\
-O3 & SSH opened by hand & Found, critical & 17\\
-O3 & Public bucket, changed role, hidden group & All found & 18\\
-O3 & Ten checks without any change & Ten times clean, no alert & 14\\
-O3 & Restart of the emulator & One message, no false alert & 19\\
-O4 & Nine requests to the n8n workflow & Four right decisions, five refusals & 22\\
-O5 & Repair without approval & Refused, SSH still open in the cloud & 25, 32\\
-O5 & Whole story, twice from zero & Passed two times & 32\\
-O6 & Real AWS address & Refused by both locks & 15\\
+O1 & Scan of the safe code & Passed, exit code 0 & 02\\
+O1 & Scan of the unsafe example & Blocked, 13 reasons, exit code 1 & 03\\
+O1 & Twenty-six attacks on the gate & All stopped, half of them only after a fix & 06, 07\\
+O1 & Ansible playbook, two runs on a new server & It works, and the second run changes nothing & 05\\
+O2 & Random key in a temporary copy & Blocked, key hidden, copy deleted & 04\\
+O3 & SSH opened by hand & Found, critical & 14\\
+O3 & Public bucket, changed role, two other groups & All found & 15\\
+O3 & Ten checks without any change & Ten times clean, no alert & 11\\
+O3 & Restart of the emulator & One message, no false alert & 16\\
+O4 & Nine requests to the n8n workflow & Four right decisions, five refusals & 19\\
+O4 & Change of the secret in Vault & Works without touching the code & 30\\
+O5 & Repair without approval & Refused, SSH still open in the cloud & 22, 28\\
+O5 & Whole story, twice from zero & Passed two times & 28\\
+O6 & Real AWS address, forgotten service & Refused, or stopped on the computer & 12\\
+All & Steps of the GitHub workflows, on Ubuntu & Passed in a local container & 33\\
 \end{tabularx}
 \end{purpletable}
 \caption{Tests and results. The objectives are those of Table~\ref{tab:objectives}}
@@ -516,28 +550,28 @@ O6 & Real AWS address & Refused by both locks & 15\\
 
 \subsection{The story in three images}
 
-The central test plays the example of the introduction. The code is safe and deployed. Then somebody opens SSH to the whole internet by hand.
+The central test plays the example of the introduction. The code is safe and deployed. Then somebody opens SSH to the whole internet by hand. The next check finds it (Figure~\ref{fig:alert}). After the approval, Terraform restores the safe rule (Figure~\ref{fig:repair}), and the following check is clean (Figure~\ref{fig:clean}).
 
 \begin{figure}[!htb]
-\centering\evidence[0.95\linewidth]{23_alert_to_n8n}
-\caption{Evidence 23. The next check finds the open port. n8n asks for an approval with priority P1}\label{fig:alert}
+\centering\evidence[0.84\linewidth]{20_alert_to_n8n}
+\caption{Evidence 20. The next check finds the open port. n8n asks for an approval with priority P1}\label{fig:alert}
 \end{figure}
 
 \begin{figure}[!htb]
-\centering\evidence[0.95\linewidth]{27_repair}
-\caption{Evidence 27. After the approval, Terraform restores the safe rule}\label{fig:repair}
+\centering\evidence[0.84\linewidth]{24_repair}
+\caption{Evidence 24. After the approval, Terraform restores the safe rule}\label{fig:repair}
 \end{figure}
 
 \begin{figure}[!htb]
-\centering\evidence[0.95\linewidth]{28_detect_clean_again}
-\caption{Evidence 28. The next check is clean again}\label{fig:clean}
+\centering\evidence[0.84\linewidth]{25_detect_clean_again}
+\caption{Evidence 25. The next check is clean again}\label{fig:clean}
 \end{figure}
 
 In the automatic test, a script plays the two people of the story: the one who opens SSH and the one who approves. The state of the port is also read directly in the cloud, so the test does not only trust the words of DriftGuard.
 
 \subsection{Measurements}
 
-Ten times, a dangerous port was opened by hand at a random moment, while DriftGuard checked the lab every \WatchInterval{} seconds. The time stops when n8n has answered.
+Ten times, a dangerous port was opened by hand at a random moment, while DriftGuard checked the lab every \WatchInterval{} seconds. The time stops when n8n has answered. Figure~\ref{fig:chart} shows each run, and Table~\ref{tab:metrics} the summary.
 
 \begin{figure}[H]
 \centering
@@ -553,7 +587,7 @@ Ten times, a dangerous port was opened by hand at a random moment, while DriftGu
 \caption{Time from the manual change to the alert, for each of the \AlertRuns{} runs}\label{fig:chart}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[!htb]
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{YP{24mm}P{24mm}P{24mm}}
 \headrow{\h{Lab result} & \h{Median} & \h{Maximum} & \h{Runs}}
@@ -565,7 +599,7 @@ Scan before deployment & \ScanMedian{} s & \ScanMax{} s & \ScanRuns\\
 \caption{Measured times in the lab}\label{tab:metrics}
 \end{table}
 
-The delay depends mostly on luck: a change made just after a check waits for the next one. The worst case is about one interval plus one check. With an interval of five minutes, the alert would therefore take a little more than five minutes in the worst case. These numbers come from one computer and a small lab. A real account with many resources needs more time for each check.
+The delay depends mostly on luck: a change made just after a check waits for the next one. The worst case is about one interval plus one check. A first series of ten runs, with an earlier version, gave a median of 22.0~s and a maximum of 30.3~s, which shows the role of luck. These numbers come from one computer and a small lab. A real account with many resources needs more time for each check.
 
 \subsection{Problems found by the tests}
 
@@ -575,16 +609,17 @@ The failures were as useful as the successes. Each one changed the program.
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{YYY}
 \headrow{\h{Problem} & \h{How it was found} & \h{Solution}}
-One request per command went to a real AWS address, with fake keys & The list of contacted hosts was read before the first commit & An older version of the AWS provider, the third lock, and a permanent test (evidence 15)\\
-False alerts just after a deployment & Refresh-only plan without any manual change & The baseline (evidence 20)\\
-A bad value could be hidden after a repair & Public access list on the bucket & Comparison with the value from before the incident (evidence 30)\\
-Two test runs shared one cloud & DriftGuard reported unknown resources & One separate emulator per run (evidence 31 and 32)\\
+Dangerous code could pass the gate in thirteen ways & Attacks with the real tools, and an independent review & Stricter gate, scan of the final plan (evidence 06, 07)\\
+Requests to a real AWS address, with fake keys & List of the contacted hosts, read before the first commit & Older AWS provider, third lock, permanent test (evidence 12)\\
+False alerts just after a deployment & Refresh-only plan without any manual change & The baseline (evidence 17)\\
+A bad value could be forgotten after a repair & Copy rule on the bucket, and the review & Comparison with the value from before the incident (evidence 26)\\
+Two test runs shared one cloud & DriftGuard reported unknown resources & One separate emulator per run (evidence 27, 28)\\
 \end{tabularx}
 \end{purpletable}
 \caption{Problems found by the tests and their solutions}
 \end{table}
 
-The first problem deserves an explanation. Since version 6.23, the AWS provider reads the labels of a bucket through another service, whose address cannot be local~\cite{provider}. The requests carried no valid key, so nothing could happen, but a security tool must not contact a place that nobody expected.
+About the AWS address: since version 6.23, the AWS provider reads the labels of a bucket through another service, whose address cannot be local~\cite{provider}. The requests carried no valid key, so nothing could happen.
 
 % ================================================================ 7
 \section{Limits and next steps}
@@ -593,23 +628,25 @@ DriftGuard is a working prototype, not a product. Its limits are known.
 
 \begin{table}[H]
 \begin{purpletable}
-\begin{tabularx}{\linewidth}{P{33mm}YY}
+\begin{tabularx}{\linewidth}{P{25mm}>{\hsize=1.22\hsize}Y>{\hsize=0.78\hsize}Y}
 \headrow{\h{Subject} & \h{Limit today} & \h{Next step}}
 Cloud & All tests use an emulator. AWS can behave differently. & Test in a separate AWS account, first with read-only rights\\
-Speed & A change is seen at the next check, not at once. & Also listen to the activity log of the cloud (CloudTrail)\\
-Coverage & The inventory knows three types of resources. & Add the types that the company really uses\\
+Gate & Secrets are found by their form or their name. There are few checks for Ansible. & Add rules for the names and playbooks of the company\\
+Detection & A change is seen at the next check, not at once, and DriftGuard does not know its author. & Also read the activity log of the cloud (CloudTrail)\\
+Coverage & The inventory knows three types of resources. & Add the types that the company uses\\
 Repair & Terraform cannot restore a setting that is not in the code. & Write every important setting in the code\\
 Approval & The approval is a line in a local file. A person who can write this file could forge it. & Use the company login and a signed approval\\
-Terraform state & If somebody runs Terraform outside DriftGuard, a change can be accepted by mistake. & Only the pipeline may run Terraform, with a shared and locked state\\
-n8n & The workflow was tested on a real n8n in a separate container. & Install it in the n8n of the SOC\\
-Pipelines & The GitHub workflows were checked with actionlint, but have not run on GitHub yet. & Publish the project and look at the first run\\
-AWS provider & The version is fixed at 6.22.1 because of the emulator. & With a real account, use the current version\\
+Terraform state & If somebody runs Terraform outside DriftGuard, a change can be accepted by mistake. & Only the pipeline runs Terraform, with a shared and locked state\\
+n8n & Tested on a real n8n in a separate container. The API installer only met a fake API. & Install it in the n8n of the SOC, and add a message to the team\\
+Pipelines & Checked with actionlint and on a local Ubuntu, but not run on GitHub yet. & Publish the project and look at the first run\\
+AWS provider & The version stays at 6.22.1 because of the emulator. & Use the current version with a real account\\
 \end{tabularx}
 \end{purpletable}
 \caption{Limits and next steps}
 \end{table}
 
 % ================================================================ 8
+\clearpage
 \section{Impact in a company}
 
 \subsection{Who gains what}
@@ -621,7 +658,7 @@ AWS provider & The version is fixed at 6.22.1 because of the emulator. & With a 
 DevOps engineer & Can I deploy this code? & An answer in seconds, with the line and the reason\\
 SOC analyst & Is this change dangerous? & A severity, a reason and a ticket, not only a technical difference\\
 Security manager (CISO) & Is our cloud still what we approved? & A regular answer, and a list of open incidents\\
-Auditor & Who changed what, and who approved the repair? & A dated history of each incident\\
+Auditor & What changed, when, and who approved the repair? & A dated history of each incident\\
 \end{tabularx}
 \end{purpletable}
 \caption{Benefits for each role}
@@ -634,7 +671,7 @@ Auditor & Who changed what, and who approved the repair? & A dated history of ea
 \begin{tabularx}{\linewidth}{P{36mm}YY}
 \headrow{\h{Situation} & \h{Without DriftGuard} & \h{With DriftGuard}}
 Unsafe line in the code & Found during a review, if somebody notices it & Blocked before deployment\\
-Password in the code & Can stay in the history for years & Blocked before deployment\\
+Secret in the code & Can stay in the history for years & Known forms are blocked\\
 Port opened by hand & Found by chance, by an audit, or by an attacker & Alert after the next check (median \AlertMedian{} s in the lab, with a \WatchInterval{} s interval)\\
 Repair & By hand, often without a trace & Approved, limited to the change, verified and recorded\\
 \end{tabularx}
@@ -650,9 +687,9 @@ A tool does not make a company compliant. It can help to apply some controls and
 \begin{purpletable}
 \begin{tabularx}{\linewidth}{P{13mm}P{52mm}Y}
 \headrow{\h{Control} & \h{Title} & \h{How DriftGuard helps}}
+5.17 & Authentication information & Known forms of secrets are kept out of the code\\
 5.23 & Information security for use of cloud services & The cloud settings are written, reviewed and checked\\
 5.26 & Response to information security incidents & Each manual change becomes an incident with steps\\
-8.4 & Access to source code & Secrets are kept out of the code\\
 8.9 & Configuration management & The real configuration is compared with the approved one\\
 8.15 & Logging & Checks, alerts, approvals and repairs are recorded\\
 8.16 & Monitoring activities & The infrastructure is checked at a regular interval\\
@@ -676,8 +713,8 @@ The most important lesson is simple. Finding a difference is easy. The real work
 % ================================================================ webography
 \renewcommand{\refname}{Webography}
 \begin{thebibliography}{99}
-\small
-\setlength{\itemsep}{5pt}
+\footnotesize
+\setlength{\itemsep}{1pt}\setlength{\parsep}{0pt}
 \newcommand{\web}[3]{#1. \emph{#2}. \url{#3}}
 \addcontentsline{toc}{section}{Webography}
 \bibitem{tfdrift} \web{HashiCorp}{Manage resource drift}{https://developer.hashicorp.com/terraform/tutorials/state/resource-drift}

@@ -30,7 +30,7 @@ DriftGuard checks the recipe before it is used, and then checks regularly that r
 | Person | Gain |
 |---|---|
 | DevOps engineer | Knows in seconds if the code can be deployed, and why not |
-| SOC analyst | Receives a change with a severity, a reason and a ticket, not a list of technical differences |
+| SOC analyst | Receives a severity, a reason and the text of a ticket, not a list of technical differences |
 | Security manager (CISO) | Has a regular answer to "is our cloud still what we approved?" |
 | Auditor | Can read what changed, when it was seen, who approved the repair, and the result |
 
@@ -39,13 +39,13 @@ DriftGuard checks the recipe before it is used, and then checks regularly that r
 | Situation | Without DriftGuard | With DriftGuard |
 |---|---|---|
 | Unsafe line in the code | Found in a review, if somebody notices it | Blocked before deployment, with the reason |
-| Password in the code | Can stay for years | Blocked before deployment |
+| Secret in the code | Can stay for years | Blocked before deployment, if its form or its name is known |
 | Door opened by hand | Found by chance, by an audit, or by an attacker | Alert after the next check |
 | Repair | By hand, often without a trace | Approved by a person, limited to the change, verified, recorded |
 
 **Lab results** (one computer, a small test cloud, one check every 30 seconds): the alert came
-22.0 seconds after the manual change in the median case, and 30.3 seconds in the worst of 10 runs. The
-scan before deployment took 6.9 seconds (median). A real company will have other numbers.
+17.6 seconds after the manual change in the median case, and 22.2 seconds in the worst of 10 runs. The
+scan before deployment took 7.3 seconds (median). A real company will have other numbers.
 
 ## Risks that become smaller
 
@@ -53,6 +53,7 @@ scan before deployment took 6.9 seconds (median). A real company will have other
 - An attacker who changes the firewall or adds rights to keep access.
 - A secret that is published with the code.
 - A repair done in a hurry that breaks something else, because nobody approved it.
+- Files that are quietly copied to an account that nobody approved.
 
 DriftGuard does not remove these risks. It makes them visible earlier.
 
@@ -74,9 +75,9 @@ titles were checked in the [list of ISMS.online](https://www.isms.online/iso-270
 
 | Control | Title | Help from DriftGuard |
 |---|---|---|
+| A.5.17 | Authentication information | Known forms of secrets are kept out of the code |
 | A.5.23 | Information security for use of cloud services | Cloud settings are written, reviewed and checked |
 | A.5.26 | Response to information security incidents | Each manual change becomes an incident with clear steps |
-| A.8.4 | Access to source code | Secrets are kept out of the code |
 | A.8.9 | Configuration management | The real configuration is compared with the approved one |
 | A.8.15 | Logging | Checks, alerts, approvals and repairs are recorded |
 | A.8.16 | Monitoring activities | The infrastructure is checked at a regular interval |
@@ -89,7 +90,8 @@ titles were checked in the [list of ISMS.online](https://www.isms.online/iso-270
 2. **Block.** Let the gate stop unsafe deployments.
 3. **Observe the cloud.** Create a separate test account. Give the detector read-only rights. Store the
    Terraform state in a shared, encrypted place with a lock.
-4. **Alert the SOC.** Send the alerts to the real SOC tool. Adjust the severity rules with the analysts.
+4. **Alert the SOC.** Send the alerts to the real SOC tool, and add an e-mail or chat message: today the workflow only
+   answers. Adjust the severity rules with the analysts.
 5. **Repair with approval.** Only now give the right to write, to a separate role, for the approved repair only.
    Connect the approval to the company login.
 6. **Extend.** Move to production, one team at a time.
@@ -105,4 +107,4 @@ DriftGuard refuses real accounts today, on purpose. Step 3 needs a change in the
 - **Running.** One small server for the checks, plus the SOC tool that the company already has.
 - **Limits.** A change is seen at the next check, not at once. DriftGuard says what changed, but not who did it: the
   activity log of the cloud (CloudTrail) must answer this question. Only what is in the code can be repaired. All tests
-  used a local emulator, not a real AWS account.
+  used a local emulator, not a real AWS account. Ansible code is only scanned: DriftGuard does not look inside the servers.

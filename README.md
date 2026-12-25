@@ -68,9 +68,9 @@ not promises for a real account.
 
 | Measure | Median | Maximum | Runs |
 |---|---|---|---|
-| From the manual change to the alert, one check every 30 s | 22.0 s | 30.3 s | 10 |
-| One check of the lab | 11.8 s | 12.0 s | 12 |
-| Scan before deployment | 6.9 s | 7.0 s | 5 |
+| From the manual change to the alert, one check every 30 s | 17.6 s | 22.2 s | 10 |
+| One check of the lab | 11.6 s | 12.0 s | 11 |
+| Scan before deployment | 7.3 s | 8.6 s | 5 |
 
 | Test | Result |
 |---|---|
@@ -112,15 +112,16 @@ All three are optional.
 - **Elasticsearch and Kibana.** `python tools/siem_demo.py up` loads the events. They already use the field names of the
   Elastic Common Schema.
 
+Without them, `driftguard dashboard --open` makes a local web page from the same events.
+
 The API key and the alerts are never sent without HTTPS to another computer. If n8n runs in a virtual machine, forward its
 port to `127.0.0.1`.
-
-Without them, `driftguard dashboard --open` makes a local web page from the same events.
 
 ## Three locks against a real AWS account
 
 1. DriftGuard refuses every address that is not on this computer.
-2. The Terraform code contains the same rule, so plain `terraform apply` refuses too.
+2. The Terraform code contains the same rule, so plain `terraform apply` refuses too. Its keys are fake, so a real AWS
+   profile on the computer is never used.
 3. Terraform sends all other traffic to an address where nothing listens.
 
 `python tools/local_only_test.py` tests the three locks and lists every host that Terraform contacts.

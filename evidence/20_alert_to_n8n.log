@@ -1,0 +1,22 @@
+# evidence: 20_alert_to_n8n
+# phase: 3
+# proves: The alert reaches n8n, which answers with a decision and a ticket
+# command: driftguard detect
+# started: 2026-12-25T04:57:30+01:00
+# seconds: 13.5
+# exit code: 2
+# expected: 2
+# ------------------------------------------------------------
+RESULT: DRIFT    (12.4 s)
+
+CRITICAL  aws_security_group.admin
+  rule    DG-NET-01  Administration or database port open to the internet
+  change  added tcp 22 from 0.0.0.0/0
+  why     Anyone on the internet can try to log in. Robots look for these ports all day.
+  repair  Terraform can restore the code version
+
+New incident INC-0001, status: waiting for approval
+  n8n answered: approval_required, priority P1, ticket N8N-8
+  INC-0001: Administration or database port open to the internet. aws_security_group.admin:
+  added tcp 22 from 0.0.0.0/0. Answer within 15 minutes.
+  Next step for a human: driftguard approve INC-0001

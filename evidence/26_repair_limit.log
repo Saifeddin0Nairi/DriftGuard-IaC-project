@@ -1,0 +1,11 @@
+# evidence: 26_repair_limit
+# phase: 3
+# proves: A change that Terraform cannot undo is said clearly, and the incident stays open
+# command: driftguard repair INC-0002
+# started: 2026-12-25T04:59:05+01:00
+# seconds: 25.4
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+INC-0002: Terraform cannot restore: aws_s3_bucket.reports (replication_configuration)
+NOT FINISHED: a human must undo the rest. The incident stays open until the change is gone.

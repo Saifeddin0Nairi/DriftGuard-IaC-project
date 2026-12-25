@@ -1,0 +1,28 @@
+# evidence: 30_vault_rotation
+# phase: 6
+# proves: The webhook secret comes from Vault, and it is changed without touching the code
+# command: python tools/vault_demo.py
+# started: 2026-12-25T05:02:00+01:00
+# seconds: 7.1
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+1. An administrator prepares Vault
+   the webhook secret is stored in Vault                                   OK
+   a policy allows only one thing: read this secret                        OK
+   DriftGuard receives a token for one hour, with this policy              OK
+
+2. DriftGuard sends an alert. No secret is in its settings
+   answer: n8n: approval_required, N8N-12                                  OK
+
+3. What the token of DriftGuard cannot do
+   change the secret: HTTP 403                                             OK
+   read another secret: HTTP 403                                           OK
+   create another token: HTTP 403                                          OK
+
+4. The secret is changed (rotation)
+   new secret only in n8n: error: n8n refused the secret header            OK
+   new secret also in Vault: n8n: approval_required, N8N-13                OK
+
+The Vault container is deleted.
+PASSED: the secret was changed, and no file of DriftGuard was modified

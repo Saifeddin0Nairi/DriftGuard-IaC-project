@@ -1,0 +1,57 @@
+# evidence: 15_detect_other_changes
+# phase: 2
+# proves: A public bucket, a changed IAM policy, the default group and a hidden group are found too
+# command: driftguard detect --no-alert
+# started: 2026-12-25T04:53:47+01:00
+# seconds: 13.4
+# exit code: 2
+# expected: 2
+# ------------------------------------------------------------
+RESULT: DRIFT    (12.5 s)
+
+CRITICAL  aws_default_security_group.lab
+  rule    DG-NET-01  Administration or database port open to the internet
+  change  added tcp 22 from 0.0.0.0/0
+  why     Anyone on the internet can try to log in. Robots look for these ports all day.
+  repair  Terraform can restore the code version
+
+CRITICAL  aws_iam_role_policy.read_reports
+  rule    DG-IAM-01  Administrator rights in a policy
+  change  now: Allow * on *
+  why     The owner of this policy can do everything. One stolen machine becomes a stolen
+          account.
+  repair  Terraform can restore the code version
+
+CRITICAL  aws_iam_role_policy_attachments_exclusive.reader
+  rule    DG-IAM-02  Administrator policy attached
+  change  added arn:aws:iam::aws:policy/AdministratorAccess
+  why     These are administrator rights. This is a common way to keep access after an attack.
+  repair  Terraform can restore the code version
+
+CRITICAL  aws_s3_bucket_policy.reports
+  rule    DG-S3-02  Bucket open to anyone
+  change  now: Allow s3:GetObject on driftguard-lab-reports/* for anyone
+  why     Anyone on the internet can use the files of this bucket, without an account.
+  repair  Terraform can restore the code version
+
+CRITICAL  aws_s3_bucket_public_access_block.reports
+  rule    DG-S3-01  Public access protection removed from a bucket
+  change  the whole resource was deleted
+  why     This protection is the last barrier. Without it, one wrong policy publishes every
+          file.
+  repair  Terraform can restore the code version
+
+CRITICAL  aws_security_group "quick-test" (not in the code)
+  rule    DG-NET-01  Administration or database port open to the internet
+  change  added tcp 22 from 0.0.0.0/0
+  why     Anyone on the internet can try to log in. Robots look for these ports all day.
+  repair  by hand: Terraform has no code for this
+
+CRITICAL  aws_security_group.admin
+  rule    DG-NET-01  Administration or database port open to the internet
+  change  added tcp 22 from 0.0.0.0/0
+  why     Anyone on the internet can try to log in. Robots look for these ports all day.
+  repair  Terraform can restore the code version
+
+New incident INC-0002, status: waiting for approval
+  Next step for a human: driftguard approve INC-0002

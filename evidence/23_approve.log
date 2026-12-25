@@ -1,0 +1,12 @@
+# evidence: 23_approve
+# phase: 3
+# proves: Approval of exactly this change (here the recording script plays the human)
+# command: driftguard approve INC-0001 --by evidence-script --yes
+# started: 2026-12-25T04:57:53+01:00
+# seconds: 0.8
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+INC-0001, CRITICAL, detected at 2026-12-25T03:57:31.585Z
+  undo  aws_security_group.admin: added tcp 22 from 0.0.0.0/0
+APPROVED by evidence-script. Next step: driftguard repair INC-0001

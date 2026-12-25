@@ -1,0 +1,49 @@
+# evidence: 18_n8n_canvas
+# phase: 3
+# proves: The workflow in the real editor of n8n 2.44.7 (preview mode, no account). The red mark means that the exported file contains no credential
+# command: browser http://127.0.0.1:5680/workflows/demo with soar/driftguard-alert.workflow.json
+# started: 2026-12-25T04:56:27+01:00
+# seconds: 29.1
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+page title: ▶️ My workflow - n8n
+HTTP status: 200
+
+Text on the page:
+1. Receive
+
+Only a request with the secret header is accepted. Without it, n8n answers 403.
+
+2. Decide
+
+The severity gives the priority and the answer.
+
+3. Answer
+
+The decision and the ticket go back in the same HTTP answer.
+
+POST
+Receive the alert
+true
+false
+Is it a DriftGuard alert?
+critical
+high
+medium
+low
+unknown
+How serious?
+mode: Rules
+Critical: approve now
+manual
+High: approve today
+manual
+Medium: open a ticket
+manual
+Low: only write it down
+manual
+Write the ticket
+manual
+Send the decision back
+Refuse the request

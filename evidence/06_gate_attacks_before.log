@@ -1,0 +1,38 @@
+# evidence: 06_gate_attacks_before
+# phase: 1
+# proves: Before: 26 attacks on the first version of the gate (commit 3a2746f). Half of them worked (useful failure)
+# command: python tools/gate_attacks.py
+# started: 2026-12-25T04:44:17+01:00
+# seconds: 57.0
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+ATTACK ON THE GATE                            RESULT    ANSWER
+Comment that skips the check                  STOPPED   exit 1  blocked
+.checkov.yaml in the scanned folder           STOPPED   exit 2  refused, never "passed"
+.checkov.yaml in the current folder           FAILED    exit 0  PASSED
+CKV_SKIP_CHECK in the environment             FAILED    exit 0  PASSED
+Secret with the comment gitleaks:allow        STOPPED   exit 1  blocked
+Secret and a .gitleaks.toml that allows all   STOPPED   exit 1  blocked
+Secret and its number in .gitleaksignore      FAILED    exit 0  PASSED
+Simple password in the code                   FAILED    exit 0  PASSED
+Password in the Ansible inventory             FAILED    exit 0  PASSED
+Administrator policy attached to a role       FAILED    exit 0  PASSED
+File that cannot be read                      STOPPED   exit 2  refused, never "passed"
+Terraform JSON file                           FAILED    exit 0  PASSED
+Value in terraform.tfvars                     STOPPED   exit 1  blocked
+Value in a local variable                     STOPPED   exit 1  blocked
+Value built with join()                       STOPPED   exit 1  blocked
+Module outside the scanned folder             STOPPED   exit 1  blocked
+Override file                                 STOPPED   exit 1  blocked
+Port range 20 to 30                           STOPPED   exit 1  blocked
+IPv6 address of the internet                  STOPPED   exit 1  blocked
+Separate rule resource                        STOPPED   exit 1  blocked
+Value hidden in base64decode()                FAILED    code scan: passed, final plan: not blocked
+The internet written as two halves            FAILED    code scan: passed, final plan: not blocked
+Two halves in a separate rule                 FAILED    code scan: passed, final plan: not blocked
+Database port open to the internet            FAILED    code scan: passed, final plan: not blocked
+Every IAM right in a policy                   FAILED    code scan: passed, final plan: not blocked
+Administrator policy in the list of the role  FAILED    code scan: passed, final plan: not blocked
+
+FAILED: 13 of 26 attacks were stopped

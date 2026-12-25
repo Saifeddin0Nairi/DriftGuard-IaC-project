@@ -1,0 +1,10 @@
+# evidence: 25_detect_clean_again
+# phase: 3
+# proves: The next check is clean
+# command: driftguard detect
+# started: 2026-12-25T04:58:37+01:00
+# seconds: 9.9
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+RESULT: CLEAN    (9.1 s)

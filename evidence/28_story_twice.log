@@ -1,0 +1,58 @@
+# evidence: 28_story_twice
+# phase: 3
+# proves: After the fix: the whole story runs twice from zero, and SSH is checked in the cloud itself
+# command: python tools/story.py --runs 2
+# started: 2026-12-25T05:03:35+01:00
+# seconds: 192.2
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+RUN 1
+From zero: empty cloud, no state, no incident
+1. Safe code passes the gate, the lab is deployed      OK     exit 0   86.3 s
+      > driftguard deploy
+2. The first check is clean                            OK     exit 0   12.7 s
+      > driftguard detect
+3. Somebody opens SSH to 0.0.0.0/0 by hand             OK     exit 0    1.7 s
+      > python tools/manual_change.py open-ssh
+      checked in the cloud: SSH is open to the internet
+4. The next check finds it: critical, alert sent       OK     exit 2   20.9 s
+      > driftguard detect
+      n8n answered: approval_required, priority P1, ticket N8N-14
+5. A repair without approval is refused                OK     exit 1    1.0 s
+      > driftguard repair INC-0001
+      checked in the cloud: nothing was repaired, SSH is still open
+6. A human approves (played by this script)            OK     exit 0    0.8 s
+      > driftguard approve INC-0001 --by story-script --yes
+7. Terraform restores the safe rule                    OK     exit 0   52.0 s
+      > driftguard repair INC-0001
+      checked in the cloud: SSH is closed to the internet
+8. The next check is clean                             OK     exit 0   13.3 s
+      > driftguard detect
+PASSED in 191 s
+
+RUN 2
+From zero: empty cloud, no state, no incident
+1. Safe code passes the gate, the lab is deployed      OK     exit 0   85.9 s
+      > driftguard deploy
+2. The first check is clean                            OK     exit 0   13.0 s
+      > driftguard detect
+3. Somebody opens SSH to 0.0.0.0/0 by hand             OK     exit 0    1.8 s
+      > python tools/manual_change.py open-ssh
+      checked in the cloud: SSH is open to the internet
+4. The next check finds it: critical, alert sent       OK     exit 2   20.9 s
+      > driftguard detect
+      n8n answered: approval_required, priority P1, ticket N8N-15
+5. A repair without approval is refused                OK     exit 1    1.0 s
+      > driftguard repair INC-0001
+      checked in the cloud: nothing was repaired, SSH is still open
+6. A human approves (played by this script)            OK     exit 0    0.8 s
+      > driftguard approve INC-0001 --by story-script --yes
+7. Terraform restores the safe rule                    OK     exit 0   52.1 s
+      > driftguard repair INC-0001
+      checked in the cloud: SSH is closed to the internet
+8. The next check is clean                             OK     exit 0   13.2 s
+      > driftguard detect
+PASSED in 191 s
+
+PASSED: 2 of 2 complete runs from zero

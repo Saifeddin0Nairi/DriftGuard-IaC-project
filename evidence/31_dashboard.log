@@ -1,0 +1,75 @@
+# evidence: 31_dashboard
+# phase: 6
+# proves: The local dashboard, made from the events of these tests
+# command: browser data/dashboard.html
+# started: 2026-12-25T05:14:12+01:00
+# seconds: 2.5
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+page title: DriftGuard dashboard
+HTTP status: 200
+
+Text on the page:
+DriftGuard
+
+Scan before deploy, watch after deploy
+
+!
+Drift
+
+Last check: 25 Dec 05:01:47
+
+12
+checks done
+7
+alerts
+1
+open incidents
+1
+repairs refused without a valid approval
+Every check, oldest first
+
+One block is one check. A clean check is shown too: silence must not look like safety.
+
+✓
+Clean (8)
+!
+Drift (4)
+Alerts by rule
+
+Number of alerts for each severity rule
+
+Administration or database port open to the internet
+2
+Files of a bucket are copied to another place
+1
+Administrator rights in a policy
+1
+Administrator policy attached
+1
+Bucket open to anyone
+1
+Public access protection removed from a bucket
+1
+Incidents
+
+The newest first
+
+Incident	Severity	What changed	Status	Ticket	Approved by	Detected
+INC-0004	
+!
+Critical	aws_security_group "quick-test" (not in the code): added tcp 22 from 0.0.0.0/0	Waiting for approval	N8N-11	-	25 Dec 05:01:47
+INC-0003	
+!
+Critical	aws_iam_role_policy.read_reports: now: Allow * on *
+aws_iam_role_policy_attachments_exclusive.reader: added arn:aws:iam::aws:policy/AdministratorAccess
+aws_s3_bucket_policy.reports: now: Allow s3:GetObject on driftguard-lab-reports/* for anyone
+aws_s3_bucket_public_access_block.reports: the whole resource was deleted	Repaired	N8N-10	evidence-script	25 Dec 04:59:54
+INC-0002	
+!
+Critical	aws_s3_bucket.reports: new files are copied to arn:aws:s3:::other-account-copy	Closed: the change is gone	N8N-9	evidence-script	25 Dec 04:58:51
+INC-0001	
+!
+Critical	aws_security_group.admin: added tcp 22 from 0.0.0.0/0	Repaired	N8N-8	evidence-script	25 Dec 04:57:31
+Made from data/events.jsonl and data/incidents by "driftguard dashboard". Lab data.

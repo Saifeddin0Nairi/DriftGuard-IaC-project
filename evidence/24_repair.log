@@ -1,0 +1,11 @@
+# evidence: 24_repair
+# phase: 3
+# proves: Terraform restores the safe rule
+# command: driftguard repair INC-0001
+# started: 2026-12-25T04:57:56+01:00
+# seconds: 37.7
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+INC-0001: Terraform restored the version of the code
+REPAIRED: the lab matches the code again

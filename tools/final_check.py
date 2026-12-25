@@ -46,6 +46,11 @@ def leaked_secret():
     return done.returncode == 1 and bool(found), f"{found[1]} secrets found in the temporary copy" if found else last_line(done.stdout)
 
 
+def attacks():
+    done = run(sys.executable, "tools/gate_attacks.py")
+    return done.returncode == 0 and "PASSED" in done.stdout, last_line(done.stdout)
+
+
 STORY: dict[str, str] = {}
 
 
@@ -104,7 +109,7 @@ def clean_status():
 
 CHECKS = [  # the first group runs at the same time, the second one needs its results
     [("unit tests pass", unit_tests), ("safe code passes the gate", safe_code), ("unsafe code is blocked", unsafe_code),
-     ("a leaked secret is blocked", leaked_secret), ("the whole story runs from zero", story),
+     ("a leaked secret is blocked", leaked_secret), ("every attack on the gate is stopped", attacks), ("the whole story runs from zero", story),
      ("no secret in the git history", git_history), ("the report has 12 to 20 pages", report),
      ("the evidence index is correct", evidence_index), ("there is no git remote", no_remote)],
     [("no repair without approval", no_repair_without_approval), ("git status is clean", clean_status)],
@@ -120,12 +125,12 @@ def safely(check) -> tuple[bool, str]:
 
 def main() -> int:
     started, failed = time.perf_counter(), 0
-    print(f"{'CHECK':<34}{'RESULT':<9}DETAIL", flush=True)
+    print(f"{'CHECK':<37}{'RESULT':<9}DETAIL", flush=True)
     with ThreadPoolExecutor() as pool:
         for group in CHECKS:
             for (name, _), (good, detail) in zip(group, pool.map(lambda item: safely(item[1]), group)):
                 failed += not good
-                print(f"{name:<34}{'OK' if good else 'FAILED':<9}{detail[:56]}", flush=True)
+                print(f"{name:<37}{'OK' if good else 'FAILED':<9}{detail[:54]}", flush=True)
     print(f"\n{'ALL CHECKS PASSED' if not failed else f'{failed} CHECK(S) FAILED'} ({time.perf_counter() - started:.0f} s)")
     return 1 if failed else 0
 

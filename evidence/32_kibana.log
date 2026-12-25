@@ -1,0 +1,219 @@
+# evidence: 32_kibana
+# phase: 6
+# proves: The same alerts in Kibana, with ECS field names and without any translation
+# command: browser http://127.0.0.1:5602/app/discover#/?_g=(filters:!(),time:(from:now-6h,to:now))&_a=(columns:!(event.severity,rule.name,driftguard.resource,driftguard.change),dataSource:(dataViewId:driftguard,type:dataView),filters:!(),interval:auto,query:(language:kuery,query:'event.kind:alert'),sort:!(!('@timestamp',desc)))
+# started: 2026-12-25T05:03:14+01:00
+# seconds: 12.5
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+page title: Discover - Elastic
+HTTP status: 200
+
+Text on the page:
+Skip to main content
+Find apps, content, and more.
+Ctrl /
+AI Agent
+D
+Discover
+Check out context-aware Discover
+Discover - Session not yet saved
+Untitled
+Share
+Query in ES|QL
+Save
+Data view
+DriftGuard events
+Last 6 hours
+Time window actions
+Previous
+Zoom out
+Next
+Refresh
+0
+4 selected fields. 34 available fields. 1 empty field. 4 meta fields.
+Selected fields
+4
+Go to Available fields
+event.severity
+rule.name
+driftguard.resource
+driftguard.change
+Available fields
+34
+Go to Empty fields
+@timestamp
+cloud.provider
+cloud.region
+data_stream.dataset
+data_stream.namespace
+data_stream.type
+driftguard.attribute
+driftguard.change
+driftguard.findings
+driftguard.incident
+driftguard.resource
+driftguard.status
+ecs.version
+event.action
+event.category
+event.dataset
+event.duration
+event.id
+event.kind
+event.module
+event.outcome
+event.reason
+event.severity
+event.type
+log.level
+message
+observer.product
+observer.version
+rule.id
+rule.name
+rule.ruleset
+threat.framework
+threat.technique.id
+user.name
+Empty fields
+1
+Go to Meta fields
+Meta fields
+4
+Add a field
+Auto interval
+No breakdown
+Chart type:
+bar chart
+Dec 24, 2026 @ 23:03:19.340 - Dec 25, 2026 @ 05:03:19.340 (interval: Auto - 5 minutes)
+Documents
+7 documents
+View as
+Columns
+5
+Sort fields
+1
+𐘂𐘂
+✄𐘗
+Select column
+✄𐘗
+✄𐘗
+Actions column
+✄𐘗
+@timestamp 
+↦
+event.severity
+↦
+rule.name
+↦
+driftguard.resource
+↦
+driftguard.change
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 05:01:56.389
+↦
+99
+↦
+Administration or database port open to the internet
+↦
+aws_security_group "quick-test" (not in the code)
+↦
+added tcp 22 from 0.0.0.0/0
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 05:00:07.088
+↦
+99
+↦
+Public access protection removed from a bucket
+↦
+aws_s3_bucket_public_access_block.reports
+↦
+the whole resource was deleted
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 05:00:07.088
+↦
+99
+↦
+Bucket open to anyone
+↦
+aws_s3_bucket_policy.reports
+↦
+now: Allow s3:GetObject on driftguard-lab-reports/* for anyone
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 05:00:07.087
+↦
+99
+↦
+Administrator policy attached
+↦
+aws_iam_role_policy_attachments_exclusive.reader
+↦
+added arn:aws:iam::aws:policy/AdministratorAccess
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 05:00:07.087
+↦
+99
+↦
+Administrator rights in a policy
+↦
+aws_iam_role_policy.read_reports
+↦
+now: Allow * on *
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 04:59:03.846
+↦
+99
+↦
+Files of a bucket are copied to another place
+↦
+aws_s3_bucket.reports
+↦
+new files are copied to arn:aws:s3:::other-account-copy
+↵
+✄𐘗
+✄𐘗
+✄𐘗
+✄𐘗
+Dec 25, 2026 @ 04:57:43.998
+↦
+99
+↦
+Administration or database port open to the internet
+↦
+aws_security_group.admin
+↦
+added tcp 22 from 0.0.0.0/0
+↵
+𐘂𐘂
+
+Press space or enter to start dragging. When dragging, use the up/down arrow keys to reorder items in the group and left/right arrow keys to choose drop targets outside of the group. Press space or enter again to finish.
+
+Press space or enter to start dragging. When dragging, use the left/right arrow keys to move between drop targets. Press space or enter again to finish.
+
+Discover - Elastic

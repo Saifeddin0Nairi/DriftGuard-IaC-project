@@ -1,0 +1,24 @@
+# evidence: 09_deploy
+# phase: 2
+# proves: The gate passes, then the lab is deployed
+# command: driftguard deploy
+# started: 2026-12-25T04:50:11+01:00
+# seconds: 61.0
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+Gate: PASSED (41 checks, 6.8 s)
+    deployed  aws_default_security_group.lab
+    deployed  aws_iam_role.reader
+    deployed  aws_iam_role_policies_exclusive.reader
+    deployed  aws_iam_role_policy.read_reports
+    deployed  aws_iam_role_policy_attachments_exclusive.reader
+    deployed  aws_s3_bucket.reports
+    deployed  aws_s3_bucket_policy.reports
+    deployed  aws_s3_bucket_public_access_block.reports
+    deployed  aws_s3_bucket_server_side_encryption_configuration.reports
+    deployed  aws_s3_bucket_versioning.reports
+    deployed  aws_security_group.admin
+    deployed  aws_security_group.web
+    deployed  aws_vpc.lab
+DEPLOYED: 13 resource(s) on http://127.0.0.1:5000, and the baseline is stored. OK

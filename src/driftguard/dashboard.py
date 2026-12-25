@@ -39,7 +39,7 @@ main { max-width:1180px; margin:0 auto; padding:24px 32px 40px; display:grid; ga
 .bars { display:grid; grid-template-columns:minmax(200px,max-content) 1fr; gap:9px 16px; align-items:center } .bar { display:flex; align-items:center; gap:8px }
 .bar div { height:18px; background:var(--series); border-radius:0 4px 4px 0; min-width:4px }
 .scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; font-size:14px } th { text-align:left; color:var(--soft); font-weight:600; padding:7px 14px 7px 0; border-bottom:1px solid var(--line); white-space:nowrap }
-td { padding:9px 14px 9px 0; border-bottom:1px solid var(--line); vertical-align:top } td.time { white-space:nowrap; font-variant-numeric:tabular-nums } tr:last-child td { border-bottom:0 }
+td { padding:9px 14px 9px 0; border-bottom:1px solid var(--line); vertical-align:top } td.id { white-space:nowrap } td.time { white-space:nowrap; font-variant-numeric:tabular-nums } tr:last-child td { border-bottom:0 }
 footer { color:var(--soft); font-size:13px; text-align:center; padding:0 0 26px }
 """
 
@@ -81,9 +81,9 @@ def incident_rows(incidents: list[dict]) -> str:
         more = len(incident["findings"]) - 4
         ticket = incident["ticket"].get("ticket", "not delivered")
         rows.append(
-            f'<tr><td><b>{escape(incident["id"])}</b></td><td>{badge(colour, icon, incident["severity"].capitalize())}</td>'
+            f'<tr><td class="id"><b>{escape(incident["id"])}</b></td><td>{badge(colour, icon, incident["severity"].capitalize())}</td>'
             f'<td>{changes}{f"<br>and {more} more" if more > 0 else ""}</td><td>{escape(incident["status"].capitalize())}</td>'
-            f'<td>{escape(ticket)}</td><td>{escape(incident["approval"].get("by", "-"))}</td>'
+            f'<td class="id">{escape(ticket)}</td><td class="id">{escape(incident["approval"].get("by", "-"))}</td>'
             f'<td class="time">{clock(incident["detected_at"])}</td></tr>')
     return "".join(rows) or '<tr><td colspan="7">No incident yet.</td></tr>'
 

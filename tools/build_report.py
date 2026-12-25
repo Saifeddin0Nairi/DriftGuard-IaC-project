@@ -39,7 +39,7 @@ def copy_images() -> None:
     """Copy the evidence images that the report uses, so the folder is complete for Overleaf."""
     folder = REPORT / "images"
     folder.mkdir(exist_ok=True)
-    wanted = set(re.findall(r"\\evidence(?:\[[^\]]*\])?\{([^}]+)\}", (REPORT / "main.tex").read_text("utf-8")))
+    wanted = set(re.findall(r"\\(?:evidence|canvas)(?:\[[^\]]*\])?\{(\d\d_\w+)\}", (REPORT / "main.tex").read_text("utf-8")))
     for old in folder.glob("*.png"):
         if old.stem not in wanted:
             old.unlink()

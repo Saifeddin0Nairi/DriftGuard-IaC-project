@@ -2,8 +2,8 @@
 # phase: 0
 # proves: Every tool is installed in its pinned version and its checksum is verified
 # command: python tools/bootstrap.py --check
-# started: 2026-12-25T03:28:18+01:00
-# seconds: 9.8
+# started: 2026-12-25T04:48:32+01:00
+# seconds: 10.6
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

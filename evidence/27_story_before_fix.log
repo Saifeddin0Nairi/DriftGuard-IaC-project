@@ -1,0 +1,57 @@
+# evidence: 27_story_before_fix
+# phase: 3
+# proves: Before: the two test runs shared one emulator by mistake, and DriftGuard noticed the foreign resources (useful failure)
+# command: python tools/story.py --runs 2
+# started: 2026-12-25T03:42:35+01:00
+# seconds: 67.5
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+RUN 1, from zero: empty cloud, no state, no incident
+1. Safe code passes the gate, the lab is deployed      OK     exit 0   55.0 s
+      > driftguard deploy
+2. The first check is clean                            FAILED exit 2   10.1 s
+      > driftguard detect
+RESULT: DRIFT    (9.1 s)
+
+HIGH      aws_security_group "driftguard-admin" (not in the code)
+  rule    DG-NEW-01  Resource created outside the code
+  change  added tcp 22 from 10.20.0.0/24
+  why     Nobody reviewed it, no scan checked it, and Terraform cannot see it.
+  repair  by hand: Terraform has no code for this
+
+HIGH      aws_security_group "driftguard-web" (not in the code)
+  rule    DG-NET-02  Port open to the internet
+  change  added tcp 443 from 0.0.0.0/0
+  why     A service that was private is now visible from the whole internet.
+  repair  by hand: Terraform has no code for this
+
+New incident INC-0001, status: waiting for approval
+  n8n answered: approval_required, priority P2, ticket N8N-11
+  INC-0001: Resource created outside the code. aws_security_group "driftguard-admin" (not in the
+  code): added tcp 22 from 10.20.0.0/24. Answer within 4 hours.
+  Next step for a human: driftguard approve INC-0001
+
+RUN 1: FAILED at step 2: wanted exit code 0 and the text 'RESULT: CLEAN'
+
+RUN 2, from zero: empty cloud, no state, no incident
+1. Safe code passes the gate, the lab is deployed      FAILED exit 1   39.2 s
+      > driftguard deploy
+terraform apply failed:
+Error: creating IAM Role (driftguard-report-reader): operation error IAM: CreateRole, https response error StatusCode: 409, RequestID: myoDpGSgYYDpAgESw8QqAS1nYwrGIrQP0NS2irY7Rf53C9PaOhrF, EntityAlreadyExists: Role with name driftguard-report-reader already exists.
+
+  with aws_iam_role.reader,
+  on iam.tf line 1, in resource "aws_iam_role" "reader":
+   1: resource "aws_iam_role" "reader" {
+
+
+Error: creating S3 Bucket (driftguard-lab-reports): operation error S3: CreateBucket, https response error StatusCode: 409, RequestID: XEV2jhgq0kpK7GAFwbISjtrpItAoMr4kf9GeDr00CXG3Hmhz6odf, HostID: 9Gjjt1m+cjU4OPvX9O9/8RuvnG41MRb/18Oux2o5H5MY7ISNTlXN+Dz9IG62/ILVxhAGI0qyPfg=, BucketAlreadyOwnedByYou: 
+
+  with aws_s3_bucket.reports,
+  on storage.tf line 1, in resource "aws_s3_bucket" "reports":
+   1: resource "aws_s3_bucket" "reports" {
+Gate: PASSED (40 checks, 7.1 s)
+
+RUN 2: FAILED at step 1: wanted exit code 0 and the text 'Gate: PASSED'
+
+FAILED: 0 of 2 complete run(s) from zero

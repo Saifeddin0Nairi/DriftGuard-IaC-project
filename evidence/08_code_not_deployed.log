@@ -1,0 +1,24 @@
+# evidence: 08_code_not_deployed
+# phase: 2
+# proves: First possible answer: the code is not deployed yet (exit code 3)
+# command: driftguard detect
+# started: 2026-12-25T04:49:54+01:00
+# seconds: 14.7
+# exit code: 3
+# expected: 3
+# ------------------------------------------------------------
+RESULT: CODE NOT DEPLOYED    (13.8 s)
+    The code and the lab are different. The code is new, or an accepted change is not written in the code yet.
+    not deployed  aws_default_security_group.lab
+    not deployed  aws_iam_role.reader
+    not deployed  aws_iam_role_policies_exclusive.reader
+    not deployed  aws_iam_role_policy.read_reports
+    not deployed  aws_iam_role_policy_attachments_exclusive.reader
+    not deployed  aws_s3_bucket.reports
+    not deployed  aws_s3_bucket_policy.reports
+    not deployed  aws_s3_bucket_public_access_block.reports
+    not deployed  aws_s3_bucket_server_side_encryption_configuration.reports
+    not deployed  aws_s3_bucket_versioning.reports
+    not deployed  aws_security_group.admin
+    not deployed  aws_security_group.web
+    not deployed  aws_vpc.lab
