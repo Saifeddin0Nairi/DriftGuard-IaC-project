@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import textwrap
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -116,6 +117,11 @@ CHECKS = [  # the first group runs at the same time, the second one needs its re
 ]
 
 
+def short(detail: str) -> str:
+    """The result column already says OK or FAILED: drop that word, and never cut another one in the middle."""
+    return textwrap.shorten(re.sub(r"^(PASSED|BLOCKED): ", "", detail), 54, placeholder=" ...")
+
+
 def safely(check) -> tuple[bool, str]:
     try:
         return check()
@@ -130,7 +136,7 @@ def main() -> int:
         for group in CHECKS:
             for (name, _), (good, detail) in zip(group, pool.map(lambda item: safely(item[1]), group)):
                 failed += not good
-                print(f"{name:<37}{'OK' if good else 'FAILED':<9}{detail[:54]}", flush=True)
+                print(f"{name:<37}{'OK' if good else 'FAILED':<9}{short(detail)}", flush=True)
     print(f"\n{'ALL CHECKS PASSED' if not failed else f'{failed} CHECK(S) FAILED'} ({time.perf_counter() - started:.0f} s)")
     return 1 if failed else 0
 
