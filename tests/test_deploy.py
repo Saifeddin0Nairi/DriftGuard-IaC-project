@@ -159,6 +159,16 @@ def test_a_value_that_will_never_be_known_is_refused(settings, lab):
     assert terraform.applied == []
 
 
+def test_a_replaced_resource_can_be_a_part_of_a_step(settings, first_time):
+    """It is not a target, but Terraform adds it when a target needs it. It was checked in the big plan."""
+    old = {**new("aws_vpc.v", {"cidr": "10.0.0.0/8"}), "change": {"actions": ["delete", "create"], "before": {}, "after": {"cidr": "10.0.0.0/8"}, "after_unknown": {}}}
+    first_time.normal[0] = [*first_time.normal[0], old]
+    show = first_time.show
+    first_time.show = lambda file: {**show(file), **({"resource_changes": [show(file)["resource_changes"][0], old]} if file.stem == "step" else {})}
+    deploy(settings)
+    assert first_time.applied == [(BUCKET,), "normal"]
+
+
 def test_the_smaller_plan_must_be_a_part_of_the_checked_one(settings, first_time):
     show = first_time.show
     first_time.show = lambda file: {**show(file), **({"resource_changes": [new(BUCKET, {"bucket": "other"})]} if file.stem == "step" else {})}

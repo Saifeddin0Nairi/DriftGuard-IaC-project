@@ -64,8 +64,9 @@ def close(settings: Settings, incidents: Incidents, incident: dict) -> dict:
     if last.status == LAB_DOWN:
         raise DriftGuardError("NOT VERIFIED: the repair was applied, but the lab does not answer any more.\n"
                               "The incident stays open. When the lab answers, run: driftguard detect")
-    by_hand = {(finding["resource"], finding["attribute"]) for finding in incident["findings"] if not finding["repairable"]}
-    left = [finding for finding in last.findings if (finding["resource"], finding["attribute"]) in by_hand]
+    by_hand = {(finding["resource"], finding["attribute"]): finding["after"] for finding in incident["findings"] if not finding["repairable"]}
+    left = [finding for finding in last.findings if (finding["resource"], finding["attribute"]) in by_hand
+            and same(finding["after"], by_hand[finding["resource"], finding["attribute"]])]
     if left:  # Terraform cannot undo everything: say it, and keep the incident open
         incident["findings"], incident["fingerprint"] = left, fingerprint(left)
         names = ", ".join(f"{finding['resource']} ({finding['attribute']})" for finding in left)

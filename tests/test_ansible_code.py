@@ -53,6 +53,12 @@ def test_defaults_of_a_module_and_a_second_document(tmp_path):
     assert checks(tmp_path, "---\n- hosts: a\n---\n- hosts: all\n  module_defaults:\n    get_url:\n      validate_certs: false\n") == ["DG-ANS-02"]
 
 
+def test_a_playbook_that_contains_itself(tmp_path):
+    """Before this test: no end, or a crash. The unsafe task in it is found once."""
+    text = f"- &play\n  hosts: all\n  again: [*play, *play]\n  tasks:\n    - name: Agent\n{UNSAFE}"
+    assert checks(tmp_path, text) == BOTH
+
+
 def test_the_place_is_shown(tmp_path):
     (tmp_path / "roles").mkdir()
     (tmp_path / "roles" / "main.yaml").write_text(f"- name: Agent\n  tasks:\n    - name: Get it\n{UNSAFE}")

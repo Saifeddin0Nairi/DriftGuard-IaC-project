@@ -1,6 +1,6 @@
 name: Drift story
 
-# After deployment: the whole story, with a new AWS emulator inside the job.
+# After deployment: the whole story, with a new AWS emulator inside the job. Then the 50 attacks.
 # No cloud account, no secret. A small stand-in answers instead of n8n.
 on:
   pull_request:
@@ -29,6 +29,9 @@ jobs:
 
       - name: Play the whole story from zero
         run: python3 tools/story.py --soar stand-in
+
+      - name: Attack the gate and the deployment
+        run: python3 tools/gate_attacks.py
 
       - name: Keep the events and the incident
         if: always()

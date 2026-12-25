@@ -65,11 +65,16 @@ def item(check: str, title: str, resource: str, file: Path, target: Path, line: 
     return {"check": check, "name": title, "resource": resource, "file": file.relative_to(target).as_posix(), "line": line}
 
 
-def tables(value):
-    if isinstance(value, dict):
-        yield value
-    for part in (value.values() if isinstance(value, dict) else value if isinstance(value, list) else []):
-        yield from tables(part)
+def tables(value) -> list[dict]:
+    """Every table, each one once: with the anchors of YAML, a small file can contain itself a million times."""
+    found, seen, todo = [], set(), [value]
+    while todo:
+        part = todo.pop()
+        if isinstance(part, (dict, list)) and id(part) not in seen:
+            seen.add(id(part))
+            found += [part] if isinstance(part, dict) else []
+            todo += reversed(list(part.values() if isinstance(part, dict) else part))
+    return found
 
 
 def modules_of(task: dict) -> list[tuple[str, dict]]:

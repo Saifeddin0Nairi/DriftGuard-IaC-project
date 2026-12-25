@@ -14,7 +14,7 @@ SEVERITIES = ("low", "medium", "high", "critical")  # from the least to the most
 PUBLIC_GROUPS = ("/global/AllUsers", "/global/AuthenticatedUsers")
 ADMIN_POLICIES = ("/AdministratorAccess", "/IAMFullAccess", "/PowerUserAccess")
 
-# With one of these rights on everything, somebody can give himself all the other ones.
+# With one of these rights on everything, somebody can take all the other ones.
 IDENTITY = ("iam:attachrolepolicy", "iam:attachuserpolicy", "iam:attachgrouppolicy", "iam:putrolepolicy", "iam:putuserpolicy",
             "iam:putgrouppolicy", "iam:createpolicyversion", "iam:setdefaultpolicyversion", "iam:updateassumerolepolicy",
             "iam:createaccesskey", "iam:addusertogroup", "iam:passrole")

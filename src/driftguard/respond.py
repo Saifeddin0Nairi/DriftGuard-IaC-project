@@ -14,11 +14,11 @@ def run_check(settings: Settings, alert: bool = True) -> tuple[Check, dict | Non
     unresolved = Incidents(settings).unresolved()
     try:
         result = detector.check(settings, unresolved)
+        if unresolved and result.status in (CLEAN, NOT_DEPLOYED):  # somebody finished the repair by hand
+            store_baseline(terraform.Terraform(settings), back_to_old(unresolved))
     except Exception as error:  # no answer is an event too: silence must not look like safety
         record_failure(settings, (str(error).splitlines() or [type(error).__name__])[0])
         raise
-    if unresolved and result.status in (CLEAN, NOT_DEPLOYED):  # somebody finished the repair by hand
-        store_baseline(terraform.Terraform(settings), back_to_old(unresolved))
     return (result, *follow_up(settings, result, alert))
 
 

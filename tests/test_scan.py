@@ -83,7 +83,7 @@ def test_gitleaks_problems_are_errors(tmp_path, monkeypatch, code, report):
         gate.run_gitleaks(ROOT, tmp_path)
 
 
-def test_file_names_do_not_count_for_gitleaks(tmp_path):
+def test_file_names_do_not_count_for_gitleaks(tmp_path, monkeypatch):
     """Gitleaks skips main.branch.tf (.br looks like an archive) and node_modules. Terraform does not."""
     code, copy = tmp_path / "code", tmp_path / "copy"
     for name in ("main.branch.tf", "node_modules/x/main.tf", ".git/config", ".terraform/providers/aws.exe"):
@@ -95,6 +95,9 @@ def test_file_names_do_not_count_for_gitleaks(tmp_path):
     names = gate.neutral_copy(code, copy)
     assert {file.relative_to(code).as_posix() for file in names.values()} == {"main.branch.tf", "node_modules/x/main.tf", "powershell.tf"}
     assert {file.read_text("utf-8") for file in copy.iterdir()} == {"text"}
+    monkeypatch.setattr(gate, "LARGEST", 3)
+    with pytest.raises(ScanError, match="too large"):
+        gate.neutral_copy(code, copy)
 
 
 def test_a_config_file_in_the_folder_cannot_switch_checks_off(tmp_path):

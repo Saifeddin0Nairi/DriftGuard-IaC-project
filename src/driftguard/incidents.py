@@ -11,7 +11,7 @@ from .settings import DriftGuardError, Settings
 
 WAITING, APPROVED, NEEDS_HANDS = "waiting for approval", "approved", "needs manual work"
 REPAIRED, ACCEPTED = "repaired", "accepted: the code must follow"
-IN_CODE, UNDONE = "accepted: the code has it now", "accepted, then undone by a deployment"
+SETTLED, UNDONE = "accepted: no difference is left", "accepted, then undone by a deployment"
 GONE, REPLACED = "closed: the change is gone", "closed: replaced by a newer incident"
 OPEN = (WAITING, APPROVED, NEEDS_HANDS)
 
@@ -83,7 +83,7 @@ class Incidents:
                 self.move(incident, GONE, "incident-closed", "the manual change does not exist any more")
             for incident in self.all() if check.status == CLEAN else []:
                 if incident["status"] == ACCEPTED:
-                    self.move(incident, IN_CODE, "incident-closed", "the code and the real infrastructure are the same again")
+                    self.move(incident, SETTLED, "incident-closed", "Terraform sees no difference any more")
             return None, False
         same = [incident for incident in self.open() if incident["fingerprint"] == check.fingerprint]
         if same:  # same change as before: no second alert

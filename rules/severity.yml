@@ -82,7 +82,7 @@ rules:
     technique: T1098.003
     also_in_code: true
     same_as: [CKV_AWS_62]
-    reason: The owner of this policy can do everything, or give himself every right.
+    reason: The owner of this policy can do everything, or can take every other right.
 
   - id: DG-IAM-02
     title: Administrator policy attached

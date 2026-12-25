@@ -18,7 +18,7 @@ from common import ROOT, use_project_python
 
 ADDRESS = "http://127.0.0.1:8201"
 POLICY = 'path "secret/data/driftguard/webhook" { capabilities = ["read"] }'
-INCIDENT = {"id": "INC-0001", "severity": "critical", "detected_at": "2026-01-01T00:00:00Z", "findings": [{
+INCIDENT = {"id": "INC-0001", "severity": "critical", "status": "waiting for approval", "detected_at": "2026-01-01T00:00:00Z", "findings": [{
     "rule": "DG-NET-01", "title": "Administration port open to the internet", "severity": "critical",
     "resource": "aws_security_group.admin", "change": "added tcp 22 from 0.0.0.0/0", "reason": "Vault demo",
     "technique": "T1686.001", "repairable": True}]}

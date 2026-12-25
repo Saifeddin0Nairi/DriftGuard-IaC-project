@@ -35,7 +35,7 @@ def seconds_between(start: float, stamp: str) -> float:
 class Lab(Story):
     def events(self, action: str) -> list[dict]:
         file = self.data / "events.jsonl"
-        lines = file.read_text("utf-8").splitlines() if file.exists() else []
+        lines = file.read_text("utf-8").split("\n") if file.exists() else []
         return [event for event in map(json.loads, filter(None, lines)) if event["event.action"] == action]
 
     def cloud_client(self):

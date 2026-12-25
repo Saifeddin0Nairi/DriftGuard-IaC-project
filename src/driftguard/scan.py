@@ -115,9 +115,10 @@ def neutral_copy(target: Path, folder: Path) -> dict[str, Path]:
         folders[:] = sorted(name for name in folders if name != ".git" and (name != "providers" or Path(place).name != ".terraform"))
         for file in (Path(place) / name for name in sorted(files)):
             try:
-                if file.stat().st_size > LARGEST and text_of(file.open("rb").read(8000)) is not None:
-                    raise ScanError(f"{file.name} is too large to look for secrets ({file.stat().st_size // 2**20} MB)")
-                text = text_of(file.read_bytes()) if file.stat().st_size <= LARGEST else None
+                with file.open("rb") as content:
+                    text = text_of(content.read(LARGEST + 1))
+                    if text is not None and content.tell() > LARGEST:
+                        raise ScanError(f"{file.name} is too large to look for secrets (more than {LARGEST // 2**20} MB)")
             except OSError as error:
                 raise ScanError(f"DriftGuard cannot read {file.name} ({type(error).__name__})") from error
             if text is not None:

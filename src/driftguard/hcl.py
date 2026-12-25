@@ -5,6 +5,7 @@ the providers. The reader calculates nothing and never guesses: what it cannot r
 """
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -120,8 +121,18 @@ class Reader:
         return self.text[start:self.at]
 
 
+def refuse_links(folder: Path) -> None:
+    """The scanners do not follow a link to another folder, but Terraform does. Its code would not be read."""
+    for place, names, _ in os.walk(folder):
+        for name in names:
+            link = Path(place) / name
+            if (link.is_symlink() or link.is_junction()) and any(next(link.resolve().rglob(end), None) for end in ("*.tf", "*.yml", "*.yaml")):
+                raise ScanError(f"{name} is a link to another folder with code. DriftGuard cannot read it. Copy the code in the project.")
+
+
 def read_blocks(folder: Path) -> list[tuple[Path, Block]]:
     """Every block at the top of every .tf file, also in the folders inside."""
+    refuse_links(folder)
     found = []
     for file in sorted(folder.rglob("*.tf")):
         if ".terraform" in file.parts:

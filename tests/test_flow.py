@@ -389,13 +389,23 @@ def test_a_deployment_does_not_undo_an_accepted_change(lab, settings):
     assert Incidents(settings).get("INC-0001")["status"] == "accepted, then undone by a deployment"
 
 
+def test_a_part_that_needs_a_human_and_changes_during_the_repair(lab, settings):
+    lab.cloud[GROUP]["ingress"], lab.cloud[BUCKET]["replication_configuration"] = OPEN, COPY
+    detect(settings)
+    worse = [{"role": "somebody", "rules": [{"id": "copy-everything", "destination": [{"bucket": "elsewhere"}]}]}]
+    lab.during = lambda: lab.cloud[BUCKET].update(replication_configuration=worse)
+    approve_and_repair(settings, "INC-0001")
+    lab.during = lambda: None
+    assert len(lab.sent) == 2 and "elsewhere" in lab.sent[-1][1][0]
+
+
 def test_an_accepted_change_is_finished_when_the_code_has_it(lab, settings):
     lab.cloud[GROUP]["ingress"] = WIDER
     detect(settings)
     accept(settings, "INC-0001", "Saif", "second office")
     lab.code[GROUP] = {**lab.code[GROUP], "ingress": WIDER}
     assert detect(settings).status == CLEAN
-    assert Incidents(settings).get("INC-0001")["status"] == "accepted: the code has it now"
+    assert Incidents(settings).get("INC-0001")["status"] == "accepted: no difference is left"
     lab.code[GROUP] = {**lab.code[GROUP], "ingress": SAFE}  # much later, a reviewed change of the code
     assert deploy(settings) == [GROUP]
 
@@ -437,10 +447,11 @@ def test_a_finished_deployment_knows_its_cloud(lab, settings):
 def test_a_check_without_an_answer_is_recorded(lab, settings, monkeypatch):
     """Before, the dashboard still showed the last good check."""
     monkeypatch.setattr(detector, "find_drift", lambda terraform: 1 / 0)
+    before = len(read_events(settings))
     with pytest.raises(ZeroDivisionError):
         detect(settings)
     last = read_events(settings)[-1]
-    assert (last["driftguard.status"], last["event.outcome"]) == ("check failed", "failure")
+    assert (last["driftguard.status"], last["event.outcome"], len(read_events(settings)) - before) == ("check failed", "failure", 1)
 
 
 def test_a_refused_deployment_raises_the_alarm_itself(lab, settings):

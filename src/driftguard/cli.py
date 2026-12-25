@@ -187,7 +187,7 @@ def command_incidents(args, settings) -> int:
     rows = book.all()
     for incident in rows:
         first = incident["findings"][0]
-        print(f"{incident['id']}  {incident['severity']:<9}{incident['status']:<24.24}{first['resource'][:38]}")
+        print(f"{incident['id']}  {incident['severity']:<9}{incident['status']:<39}{first['resource'][:40]}")
     print(f"{len(rows)} incident(s), {len(book.open())} open")
     return OK
 

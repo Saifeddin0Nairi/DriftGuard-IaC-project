@@ -42,7 +42,9 @@ GROUPS = {
          "python tools/ansible_test.py"),
     ]),
     "attacks": ("in order", [
-        ("07_gate_attacks_after", 1, "After: every attack on the gate is stopped", 0, "python tools/gate_attacks.py"),
+        ("07_gate_attacks_after", 1, "After two reviews: 50 attacks, and every one is stopped", 0, "python tools/gate_attacks.py"),
+        ("37_second_review_before", 7, "Before the second review: its 24 new attacks on the version of commit f0f0a68. 23 of them worked "
+         "(useful failure)", 1, "python tools/gate_attacks.py --round 2 --version f0f0a68"),
     ]),
     "detector": ("in order", [
         prepare("python tools/reset_lab.py"),
@@ -51,7 +53,7 @@ GROUPS = {
         ("09_deploy", 2, "The gate passes, then the lab is deployed", 0, "driftguard deploy"),
         ("10_detect_clean", 2, "Second possible answer: clean (exit code 0)", 0, "driftguard detect"),
         ("11_ten_clean_checks", 2, "Ten clean checks give no false alert", 0, "driftguard watch --every 1s --count 10"),
-        ("12_local_only", 2, "Real AWS addresses are refused and all the traffic stays on this computer", 0,
+        ("12_local_only", 2, "Real AWS addresses are refused, code that tries to leave the lab too, and all the traffic stays on this computer", 0,
          "python tools/local_only_test.py"),
         ("13_manual_change", 2, "Somebody opens SSH to the internet by hand", 0, "python tools/manual_change.py open-ssh"),
         ("14_detect_open_ssh", 2, "Third possible answer: drift. Open SSH is critical (exit code 2)", 2, "driftguard detect --no-alert"),
@@ -109,6 +111,7 @@ GROUPS = {
         ("32_kibana", 6, "The same alerts in Kibana, with ECS field names and without any translation", 0,
          f"browser --url \"{KIBANA}\" --size 1500x820 --wait-for '[data-test-subj=\"docTableExpandToggleColumn\"]' --settle 4"),
         prepare("python tools/siem_demo.py down"),
+        prepare("python tools/n8n_container_test.py --stop"),
     ]),
     "story": ("in order", [
         ("28_story_twice", 3, "After the fix: the whole story runs twice from zero, and SSH is checked in the cloud itself", 0,
@@ -119,6 +122,7 @@ GROUPS = {
          "container (they have not run on GitHub yet)", 0, "python tools/workflow_test.py"),
     ]),
     "own_n8n": ("in order", [  # needs the address and an API key of your own n8n in .env
+        prepare("python tools/n8n_container_test.py --stop"),  # or the throwaway one would answer in its place
         ("34_own_n8n_install", 3, "The installer adds the secret and the workflow to the author's own n8n, with the API of n8n", 0,
          "driftguard soar install"),
         ("35_own_n8n_story", 3, "The whole story from zero, and the author's own n8n handles the alert", 0, "python tools/story.py"),
@@ -131,8 +135,8 @@ GROUPS = {
          "driftguard soar show INC-0001"),
     ]),
     "final": ("in order", [
-        ("37_unit_tests", 7, "All unit tests pass", 0, "pytest"),
-        ("38_final_check", 7, "The final check of the whole project", 0, "python tools/final_check.py"),
+        ("38_unit_tests", 7, "All unit tests pass", 0, "pytest"),
+        ("39_final_check", 7, "The final check of the whole project", 0, "python tools/final_check.py"),
     ]),
 }
 

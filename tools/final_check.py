@@ -83,7 +83,7 @@ def git_history():
 def report():
     import pypdf
 
-    pdf = ROOT / "report" / "DriftGuard_Report_v2.pdf"
+    pdf = ROOT / "report" / "DriftGuard_Report_v3.pdf"
     if not pdf.exists():
         return False, "the PDF is missing"
     pages = len(pypdf.PdfReader(pdf).pages)
@@ -110,7 +110,7 @@ def clean_status():
 
 CHECKS = [  # the first group runs at the same time, the second one needs its results
     [("unit tests pass", unit_tests), ("safe code passes the gate", safe_code), ("unsafe code is blocked", unsafe_code),
-     ("a leaked secret is blocked", leaked_secret), ("every attack on the gate is stopped", attacks), ("the whole story runs from zero", story),
+     ("a leaked secret is blocked", leaked_secret), ("every attack is stopped", attacks), ("the whole story runs from zero", story),
      ("no secret in the git history", git_history), ("the report has 12 to 20 pages", report),
      ("the evidence index is correct", evidence_index), ("there is no git remote", no_remote)],
     [("no repair without approval", no_repair_without_approval), ("git status is clean", clean_status)],

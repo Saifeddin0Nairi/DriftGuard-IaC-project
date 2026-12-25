@@ -136,8 +136,8 @@ def first_step(terraform: Terraform, plan: dict, late: dict) -> Path | None:
     while more := {one for one, others in needs.items() if others & waiting} - waiting:
         waiting |= more
     planned = {entry["address"]: entry["change"] for entry in plan["resource_changes"]
-               if entry.get("mode") != "data" and not {"no-op", "delete", "forget"} & set(entry["change"]["actions"])}
-    ready = [address for address in planned if INDEX.sub("", address) not in waiting]
+               if entry.get("mode") != "data" and {"create", "update"} & set(entry["change"]["actions"])}
+    ready = [address for address, change in planned.items() if INDEX.sub("", address) not in waiting and "delete" not in change["actions"]]
     if not ready:
         return None
     _, file = terraform.plan("step", *[f"-target={address}" for address in ready])

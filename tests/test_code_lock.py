@@ -1,5 +1,6 @@
 """The code may not leave the lab: the reader of Terraform files, and the two checks that use it."""
 import json
+import os
 
 import pytest
 
@@ -28,6 +29,22 @@ def test_what_cannot_be_read_is_an_error(tmp_path, text):
     (tmp_path / "x.tf").write_text(text)
     with pytest.raises(ScanError, match="cannot read x.tf"):
         read_blocks(tmp_path)
+
+
+def test_a_link_to_another_folder_is_refused(tmp_path):
+    """Checkov and rglob() do not follow it. Terraform does."""
+    code, other = tmp_path / "code", tmp_path / "other"
+    for folder in (code, other):
+        folder.mkdir()
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(other), str(code / "net"))
+    else:
+        (code / "net").symlink_to(other)
+    assert read_blocks(code) == []  # nothing is hidden behind it
+    (other / "main.tf").write_text('provider "aws" {}\n')
+    with pytest.raises(ScanError, match="net is a link to another folder"):
+        read_blocks(code)
 
 
 def test_only_simple_texts_are_plain():
