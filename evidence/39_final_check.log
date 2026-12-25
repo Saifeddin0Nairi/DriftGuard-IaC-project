@@ -1,0 +1,24 @@
+# evidence: 39_final_check
+# phase: 7
+# proves: The final check of the whole project
+# command: python tools/final_check.py
+# started: 2026-12-25T21:31:19+01:00
+# seconds: 214.8
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+CHECK                                RESULT   DETAIL
+unit tests pass                      OK       413 passed, 1 skipped in 33.63s
+safe code passes the gate            OK       59 checks passed, no blocking problem, no secret
+unsafe code is blocked               OK       13 unsafe setting(s) and 0 secret(s) must be fixed ...
+a leaked secret is blocked           OK       2 secrets found in the temporary copy
+every attack is stopped              OK       55 of 55 attacks were stopped
+the whole story runs from zero       OK       PASSED in 213 s, alert answered by n8n
+no secret in the git history         OK       23 commits scanned, no secret
+the report has 12 to 20 pages        OK       18 pages
+the evidence index is correct        OK       39 rows, every file and SHA-256 is correct
+there is no git remote               OK       no remote
+no repair without approval           OK       refused, and the open port was still there
+git status is clean                  OK       nothing to commit
+
+ALL CHECKS PASSED (214 s)
