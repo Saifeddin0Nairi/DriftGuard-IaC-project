@@ -98,7 +98,7 @@ Every result has its command, output, exit code and image in the [evidence index
 | [`soar`](soar) | The n8n workflow, without any credential |
 | [`tools`](tools) | Installation, tests of the whole story, measures, evidence, report |
 | [`evidence`](evidence/INDEX.md) | Real outputs and images, with their SHA-256 |
-| [`report`](report/DriftGuard_Report_v1.pdf) | The report in PDF, and its LaTeX source |
+| [`report`](report/DriftGuard_Report_v2.pdf) | The illustrated report in PDF, its LaTeX source, and the code that draws the 3D illustrations |
 | [`docs/IMPACT.md`](docs/IMPACT.md) | Two pages for a manager |
 
 ## Connect n8n, Vault and Elasticsearch

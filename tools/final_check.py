@@ -83,7 +83,7 @@ def git_history():
 def report():
     import pypdf
 
-    pdf = ROOT / "report" / "DriftGuard_Report_v1.pdf"
+    pdf = ROOT / "report" / "DriftGuard_Report_v2.pdf"
     if not pdf.exists():
         return False, "the PDF is missing"
     pages = len(pypdf.PdfReader(pdf).pages)

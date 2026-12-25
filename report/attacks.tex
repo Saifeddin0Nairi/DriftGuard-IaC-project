@@ -1,0 +1,29 @@
+% Written by tools/build_report.py. Do not edit.
+\newcommand{\AttacksBefore}{13}
+\newcommand{\AttacksNow}{26}
+\newcommand{\AttacksLeft}{Comment that skips the check & \stopped & \stopped\\
+.checkov.yaml in the scanned folder & \stopped & \stopped\\
+.checkov.yaml in the current folder & \gotin & \stopped\\
+CKV\_SKIP\_CHECK in the environment & \gotin & \stopped\\
+Secret with the comment gitleaks:allow & \stopped & \stopped\\
+Secret and a .gitleaks.toml that allows all & \stopped & \stopped\\
+Secret and its number in .gitleaksignore & \gotin & \stopped\\
+Simple password in the code & \gotin & \stopped\\
+Password in the Ansible inventory & \gotin & \stopped\\
+Administrator policy attached to a role & \gotin & \stopped\\
+File that cannot be read & \stopped & \stopped\\
+Terraform JSON file & \gotin & \stopped\\
+Value in terraform.tfvars & \stopped & \stopped\\}
+\newcommand{\AttacksRight}{Value in a local variable & \stopped & \stopped\\
+Value built with join() & \stopped & \stopped\\
+Module outside the scanned folder & \stopped & \stopped\\
+Override file & \stopped & \stopped\\
+Port range 20 to 30 & \stopped & \stopped\\
+IPv6 address of the internet & \stopped & \stopped\\
+Separate rule resource & \stopped & \stopped\\
+Value hidden in base64decode() & \gotin & \stopped\\
+The internet written as two halves & \gotin & \stopped\\
+Two halves in a separate rule & \gotin & \stopped\\
+Database port open to the internet & \gotin & \stopped\\
+Every IAM right in a policy & \gotin & \stopped\\
+Administrator policy in the list of the role & \gotin & \stopped\\}

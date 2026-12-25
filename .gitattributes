@@ -5,5 +5,10 @@
 evidence/*.log -text
 
 *.png binary
+*.jpg binary
 *.pdf binary
+
+# The report is a document: GitHub does not count it as code
+report/** linguist-documentation
+
 *.cmd text eol=crlf
