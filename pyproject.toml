@@ -19,7 +19,7 @@ driftguard = "driftguard.cli:main"
 # Moto is the local AWS emulator. Docker runs it from its image; without Docker this package is used.
 dev = ["moto[server]==5.2.7", "pytest==9.2.0"]
 # Only for the evidence images and for the checks on the PDF report.
-evidence = ["playwright==1.66.1", "pypdf==7.4.2", "pypdfium2==5.16.0"]
+evidence = ["pillow==13.0.0", "playwright==1.66.1", "pypdf==7.4.2", "pypdfium2==5.16.0"]
 
 [tool.uv]
 default-groups = ["dev"]
