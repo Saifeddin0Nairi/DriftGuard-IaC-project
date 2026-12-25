@@ -2,7 +2,7 @@
 
     python tools/build_report.py
 
-The folder report/ can also be uploaded to Overleaf as it is: main.tex, metrics.tex and images/.
+The folder report/ has everything for Overleaf (main.tex, metrics.tex and images/), but this was not tested there.
 The measured numbers are read from results/metrics.json, so nobody copies them by hand.
 """
 from __future__ import annotations
