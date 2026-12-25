@@ -2,13 +2,14 @@
 # phase: 2
 # proves: First possible answer: the code is not deployed yet (exit code 3)
 # command: driftguard detect
-# started: 2026-12-25T04:49:54+01:00
-# seconds: 14.7
+# started: 2026-12-25T20:18:20+01:00
+# seconds: 13.7
 # exit code: 3
 # expected: 3
 # ------------------------------------------------------------
-RESULT: CODE NOT DEPLOYED    (13.8 s)
-    The code and the lab are different. The code is new, or an accepted change is not written in the code yet.
+RESULT: CODE NOT DEPLOYED    (13.2 s)
+    The code and the lab are different. The code is new, or an accepted change is not written in the
+    code yet.
     not deployed  aws_default_security_group.lab
     not deployed  aws_iam_role.reader
     not deployed  aws_iam_role_policies_exclusive.reader

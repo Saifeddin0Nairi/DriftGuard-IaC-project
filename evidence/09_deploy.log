@@ -2,12 +2,14 @@
 # phase: 2
 # proves: The gate passes, then the lab is deployed
 # command: driftguard deploy
-# started: 2026-12-25T04:50:11+01:00
-# seconds: 61.0
+# started: 2026-12-25T20:18:36+01:00
+# seconds: 78.9
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-Gate: PASSED (41 checks, 6.8 s)
+Gate: PASSED (59 checks, 4.3 s)
+Terraform does not know every value yet. These resources wait for the next step:
+    aws_iam_role_policy.read_reports, aws_s3_bucket_policy.reports
     deployed  aws_default_security_group.lab
     deployed  aws_iam_role.reader
     deployed  aws_iam_role_policies_exclusive.reader

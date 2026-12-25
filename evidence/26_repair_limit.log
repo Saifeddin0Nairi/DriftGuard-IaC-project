@@ -2,8 +2,8 @@
 # phase: 3
 # proves: A change that Terraform cannot undo is said clearly, and the incident stays open
 # command: driftguard repair INC-0002
-# started: 2026-12-25T04:59:05+01:00
-# seconds: 25.4
+# started: 2026-12-25T20:28:04+01:00
+# seconds: 26.8
 # exit code: 1
 # expected: 1
 # ------------------------------------------------------------

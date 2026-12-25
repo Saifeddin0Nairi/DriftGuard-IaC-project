@@ -2,8 +2,8 @@
 # phase: 1
 # proves: The hardening playbook is lint-clean, works on a new server, and is idempotent
 # command: python tools/ansible_test.py
-# started: 2026-12-25T04:48:32+01:00
-# seconds: 69.8
+# started: 2026-12-25T20:41:16+01:00
+# seconds: 72.4
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

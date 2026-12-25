@@ -2,26 +2,26 @@
 # phase: 4
 # proves: Ten measured runs, one check every 30 seconds: time from the manual change to the alert, and time of a scan
 # command: python tools/measure.py
-# started: 2026-12-25T05:06:56+01:00
-# seconds: 421.8
+# started: 2026-12-25T20:46:45+01:00
+# seconds: 451.4
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-1. deploy                                              OK     exit 0   68.8 s
+1. deploy                                              OK     exit 0   86.3 s
       > driftguard deploy
 RUN  CHANGE BY HAND    ALERT AFTER  DECISION
-1    port 22            15.5 s      n8n decided: approval_required
-2    port 3389          22.2 s      n8n decided: approval_required
-3    port 22            18.3 s      n8n decided: approval_required
-4    port 3389          17.0 s      n8n decided: approval_required
-5    port 22            20.5 s      n8n decided: approval_required
-6    port 3389           5.2 s      n8n decided: approval_required
-7    port 22            15.0 s      n8n decided: approval_required
-8    port 3389           7.5 s      n8n decided: approval_required
-9    port 22            20.0 s      n8n decided: approval_required
-10   port 3389          18.6 s      n8n decided: approval_required
+1    port 22            20.5 s      n8n decided: approval_required
+2    port 3389          21.7 s      n8n decided: approval_required
+3    port 22            16.4 s      n8n decided: approval_required
+4    port 3389          12.4 s      n8n decided: approval_required
+5    port 22            29.0 s      n8n decided: approval_required
+6    port 3389          28.5 s      n8n decided: approval_required
+7    port 22            23.9 s      n8n decided: approval_required
+8    port 3389          14.6 s      n8n decided: approval_required
+9    port 22            32.6 s      n8n decided: approval_required
+10   port 3389           7.3 s      n8n decided: approval_required
 
-Change to alert   median 17.6 s, max 22.2 s (10 runs, one check every 30 s)
-One check         median 11.6 s, max 12.0 s (11 checks)
-Gate scan         median 7.3 s, max 8.6 s (5 runs)
+Change to alert   median 21.1 s, max 32.6 s (10 runs, one check every 30 s)
+One check         median 11.9 s, max 19.9 s (13 checks)
+Gate scan         median 4.1 s, max 4.1 s (5 runs)
 Alerts answered by n8n. Saved in results/metrics.json

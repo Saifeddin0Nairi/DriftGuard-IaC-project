@@ -40,7 +40,7 @@ def api(settings, tmp_path, monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeApi)
     server.calls, server.items = [], {"workflows": [{"id": "1", "name": "My own workflow"}],
                                       "credentials": [{"id": "2", "name": "My own password"}]}
-    Thread(target=server.serve_forever, daemon=True).start()
+    Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     server.settings = replace(settings, n8n_url=f"http://127.0.0.1:{server.server_port}", n8n_api_key="key", root=tmp_path)
     yield server
     server.shutdown()

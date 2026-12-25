@@ -2,8 +2,8 @@
 # phase: 3
 # proves: On a real n8n of the same version (throwaway container), the workflow gives the right decisions and refuses bad requests
 # command: python tools/n8n_container_test.py --keep
-# started: 2026-12-25T04:56:58+01:00
-# seconds: 27.5
+# started: 2026-12-25T20:25:51+01:00
+# seconds: 28.6
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

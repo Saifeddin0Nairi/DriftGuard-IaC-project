@@ -37,7 +37,7 @@ optional. On Windows, use a folder with a short path (less than 90 characters).
 ```
 python tools/bootstrap.py       # installs the pinned tools in .tools/, no admin rights
 python tools/story.py           # plays the whole story below, from zero (2 to 4 minutes)
-python tools/gate_attacks.py    # attacks DriftGuard in 50 ways, every attack must be stopped (2 minutes)
+python tools/gate_attacks.py    # attacks DriftGuard in 55 ways, every attack must be stopped (2 minutes)
 ```
 
 To use the commands one by one, first put them on the PATH of your terminal, then follow the story:
@@ -71,20 +71,22 @@ not promises for a real account.
 
 | Measure | Median | Maximum | Runs |
 |---|---|---|---|
-| From the manual change to the alert, one check every 30 s | 17.6 s | 22.2 s | 10 |
-| One check of the lab | 11.6 s | 12.0 s | 11 |
-| Scan before deployment | 7.3 s | 8.6 s | 5 |
+| From the manual change to the alert, one check every 30 s | 21.1 s | 32.6 s | 10 |
+| One check of the lab | 11.9 s | 19.9 s | 13 |
+| Scan before deployment | 4.1 s | 4.1 s | 5 |
+
+The slowest check was the one inside the first deployment: it also prepares Terraform.
 
 | Test | Result |
 |---|---|
 | Unsafe example | Blocked, 13 problems with their reason |
-| 50 attacks on the gate and on the deployment | All stopped. Many of them worked before two reviews of the code |
+| 55 attacks on the gate and on the deployment | All stopped. 41 of them worked on the version in which they were found |
 | Leaked key in a temporary copy | Blocked, and the key is never printed |
 | Ten checks without any change | No false alert |
 | SSH opened to 0.0.0.0/0 by hand | Found, critical |
 | Public bucket, changed IAM policy, hidden security group | All found |
 | Repair without approval | Refused, checked in the cloud itself |
-| Whole story from zero | Passed twice, then once more with the author's own n8n |
+| Whole story from zero, with the author's own n8n | Passed three times |
 
 Every result has its command, output, exit code and image in the [evidence index](evidence/INDEX.md).
 
@@ -99,7 +101,7 @@ Every result has its command, output, exit code and image in the [evidence index
 | [`soar`](soar) | The n8n workflow, without any credential |
 | [`tools`](tools) | Installation, tests of the whole story, measures, evidence, report |
 | [`evidence`](evidence/INDEX.md) | Real outputs and images, with their SHA-256 |
-| [`report`](report/DriftGuard_Report_v2.pdf) | The illustrated report in PDF, its LaTeX source, and the code that draws the 3D illustrations |
+| [`report`](report/DriftGuard_Report_v3.pdf) | The report in PDF (18 pages) and its LaTeX source |
 | [`docs/IMPACT.md`](docs/IMPACT.md) | Two pages for a manager |
 
 ## Connect n8n, Vault and Elasticsearch
@@ -129,8 +131,9 @@ redirect. If n8n runs in a virtual machine, forward its port to `127.0.0.1`.
    profile on the computer is never used.
 3. Terraform sends all other traffic to an address where nothing listens. Only the installation of the AWS provider
    (`terraform init`) uses the internet.
-4. The code itself is read before Terraform starts. A second provider, a program in the code (`provisioner`), another
-   place for the state, or a module from the internet is refused. The plan is checked again before anything is written.
+4. The code itself is read before Terraform starts. A second provider, a program in the code (`provisioner` or
+   `terraform.d`), another place for the state, or a module from the internet is refused. The plan is checked again
+   before anything is written.
 
 `python tools/local_only_test.py` tests the four locks and lists every host that the AWS provider contacts during a check.
 
@@ -141,8 +144,8 @@ redirect. If n8n runs in a virtual machine, forward its port to `127.0.0.1`.
 - The n8n workflow was tested on two servers with the same version (2.44.7): a throwaway container, and the author's own
   n8n, where `driftguard soar install` added it with the API.
 - The gate knows many tricks, but not all. Secrets are found by their form or by their name: a password in a setting with
-  an unusual name can pass. Archives and pictures are not read. For Ansible, only downloads and packages are checked, not
-  the SSH settings of a server.
+  an unusual name can pass. Archives and pictures are not read. For Ansible, only `.yml` and `.yaml` files are read, and
+  only downloads and packages are checked, not the SSH settings of a server.
 - `driftguard scan` reads the code only. A value that Terraform must calculate, for example in a `dynamic` block, is shown
   as "not visible in the code". `driftguard deploy` checks it in the final plan, before the resource exists.
 - Resources made by hand are found for five types: networks, security groups, buckets, roles and users, in one region.

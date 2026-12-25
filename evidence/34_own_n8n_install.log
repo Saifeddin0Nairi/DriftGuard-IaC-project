@@ -2,13 +2,12 @@
 # phase: 3
 # proves: The installer adds the secret and the workflow to the author's own n8n, with the API of n8n
 # command: driftguard soar install
-# started: 2026-12-25T08:42:40+01:00
-# seconds: 1.6
+# started: 2026-12-25T20:32:55+01:00
+# seconds: 1.5
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-  a random webhook secret was written in .env
-  credential "DriftGuard webhook secret" created
-  workflow "DriftGuard - Drift alert" created (id ZAUfmso7q1pze1ku)
+  credential "DriftGuard webhook secret" updated
+  workflow "DriftGuard - Drift alert" updated (id ZAUfmso7q1pze1ku)
   workflow published: the webhook is active
 OK: n8n is ready

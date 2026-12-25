@@ -1,19 +1,40 @@
 % Written by tools/build_report.py. Do not edit.
-\newcommand{\AlertMedian}{17.6}
-\newcommand{\AlertMax}{22.2}
-\newcommand{\AlertMin}{5.2}
-\newcommand{\AlertRuns}{10}
-\newcommand{\CheckMedian}{11.6}
-\newcommand{\CheckMax}{12.0}
-\newcommand{\CheckRuns}{11}
-\newcommand{\ScanMedian}{7.3}
-\newcommand{\ScanMax}{8.6}
+\newcommand{\AlertMedian}{21.1}
+\newcommand{\AlertMax}{32.6}
+\newcommand{\AlertMin}{7.3}
+\newcommand{\CheckMedian}{11.9}
+\newcommand{\CheckRuns}{13}
+\newcommand{\ScanMedian}{4.1}
 \newcommand{\ScanRuns}{5}
 \newcommand{\WatchInterval}{30}
-\newcommand{\AlertList}{1/15.5/22,2/22.2/3389,3/18.3/22,4/17.0/3389,5/20.5/22,6/5.2/3389,7/15.0/22,8/7.5/3389,9/20.0/22,10/18.6/3389}
-\newcommand{\StoryDetect}{13.2}
-\newcommand{\StoryRefuse}{0.4}
-\newcommand{\StoryApprove}{0.4}
-\newcommand{\StoryRepair}{37.0}
-\newcommand{\StoryVerify}{9.5}
-\newcommand{\StoryTotal}{60.5}
+\newcommand{\AlertList}{1/20.5/22,2/21.7/3389,3/16.4/22,4/12.4/3389,5/29.0/22,6/28.5/3389,7/23.9/22,8/14.6/3389,9/32.6/22,10/7.3/3389}
+\newcommand{\StoryA}{12.9}
+\newcommand{\StoryB}{13.3}
+\newcommand{\StoryC}{13.6}
+\newcommand{\StoryD}{50.7}
+\newcommand{\StoryTotal}{60.2}
+\newcommand{\StoryRepair}{37.1}
+\newcommand{\UnitTests}{413}
+\newcommand{\EvidenceRows}{39}
+\newcommand{\SeverityRules}{18}
+\newcommand{\OwnRules}{7}
+\newcommand{\CheckovChecks}{16}
+\newcommand{\BlockingRules}{26}
+\newcommand{\SeverityTable}{DG-NET-01 & \level{danger}{critical} & Administration or database port open to the internet & T1686.001 & \yes\\
+DG-NET-04 & \level{danger}{critical} & Address list that contains the internet & T1686.001 & \yes\\
+DG-S3-01 & \level{danger}{critical} & Public access protection removed from a bucket & T1530 & \\
+DG-S3-02 & \level{danger}{critical} & Bucket open to anyone & T1530 & \yes\\
+DG-S3-03 & \level{danger}{critical} & Bucket open to anyone through an access list & T1530 & \yes\\
+DG-S3-06 & \level{danger}{critical} & Files of a bucket are copied to another place & T1537 & \\
+DG-IAM-01 & \level{danger}{critical} & Administrator rights in a policy & T1098.003 & \yes\\
+DG-IAM-02 & \level{danger}{critical} & Administrator policy attached & T1098.003 & \yes\\
+DG-IAM-03 & \level{danger}{critical} & Role that anyone can use & T1098.003 & \yes\\
+DG-NET-02 & \level{person}{high} & Port open to the internet & T1686.001 & \\
+DG-IAM-04 & \level{person}{high} & Rights of a role changed & T1098.003 & \\
+DG-S3-04 & \level{person}{high} & Encryption of a bucket changed &  & \\
+DG-S3-05 & \level{person}{high} & Policy of a bucket changed & T1530 & \\
+DG-ANY-01 & \level{person}{high} & Resource deleted by hand & T1485 & \\
+DG-NEW-01 & \level{person}{high} & Resource created outside the code &  & \\
+DG-NET-03 & \level{badge}{medium} & Network rule changed & T1686.001 & \\
+DG-ANY-03 & \level{slate}{low} & Only labels changed &  & \\
+DG-ANY-02 & \level{badge}{medium} & Setting changed by hand &  & \\}

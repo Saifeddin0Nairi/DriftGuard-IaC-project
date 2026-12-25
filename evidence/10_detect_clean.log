@@ -2,9 +2,9 @@
 # phase: 2
 # proves: Second possible answer: clean (exit code 0)
 # command: driftguard detect
-# started: 2026-12-25T04:51:15+01:00
-# seconds: 10.6
+# started: 2026-12-25T20:19:57+01:00
+# seconds: 10.0
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-RESULT: CLEAN    (9.7 s)
+RESULT: CLEAN    (9.5 s)

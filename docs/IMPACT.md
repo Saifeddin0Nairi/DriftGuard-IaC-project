@@ -44,8 +44,8 @@ DriftGuard checks the recipe before it is used, and then checks regularly that r
 | Repair | By hand, often without a trace | Approved by a person, limited to the change, verified, recorded |
 
 **Lab results** (one computer, a small test cloud, one check every 30 seconds): the alert came
-17.6 seconds after the manual change in the median case, and 22.2 seconds in the worst of 10 runs. The
-scan before deployment took 7.3 seconds (median). A real company will have other numbers.
+21.1 seconds after the manual change in the median case, and 32.6 seconds in the worst of 10 runs. The
+scan before deployment took 4.1 seconds (median). A real company will have other numbers.
 
 ## Risks that become smaller
 

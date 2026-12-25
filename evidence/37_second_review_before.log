@@ -1,0 +1,38 @@
+# evidence: 37_second_review_before
+# phase: 7
+# proves: Before the second review: its 24 new attacks on the version of commit f0f0a68. 23 of them worked (useful failure)
+# command: python tools/gate_attacks.py --round 2 --version f0f0a68
+# started: 2026-12-25T20:44:33+01:00
+# seconds: 88.1
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+These attacks run against the version of commit f0f0a68.
+
+ATTACK                                                RESULT   ANSWER
+A folder that replaces Checkov                        FAILED   exit 0  PASSED
+A file that replaces a part of Python                 FAILED   exit 0  PASSED
+Module from the internet                              FAILED   exit 0  PASSED
+Harmless rule with self = true before it              FAILED   exit 0  PASSED
+SSH open in the default group                         FAILED   exit 0  PASSED
+Playbook with an encrypted value                      FAILED   exit 0  PASSED
+Playbook with a mistake at the end                    FAILED   exit 0  PASSED
+Task without a name                                   FAILED   exit 0  PASSED
+Unsafe download in a handler                          FAILED   exit 0  PASSED
+Short form of a task                                  FAILED   exit 0  PASSED
+Every IAM right, in capital letters                   FAILED   exit 0  PASSED
+Bucket for anyone, with a useless condition           FAILED   exit 0  PASSED
+Role for anyone, with a useless condition             FAILED   exit 0  PASSED
+Administrator policy for a user group                 FAILED   exit 0  PASSED
+Password as the default of a variable                 FAILED   exit 0  PASSED
+Password with special characters                      FAILED   exit 0  PASSED
+Password for the SSH login of Ansible                 FAILED   exit 0  PASSED
+Key in a file named main.branch.tf                    FAILED   exit 0  PASSED
+Key in a UTF-16 file of PowerShell                    FAILED   exit 0  PASSED
+SSH open in a dynamic block                           STOPPED  blocked in the final plan
+Address that is only known after the deployment       FAILED   DEPLOYED: it exists now
+IAM right hidden by a bucket that does not exist yet  FAILED   DEPLOYED: it exists now
+Second provider with the profile of another account   FAILED   1 request(s) reached the other cloud
+Program in the Terraform code                         FAILED   it was started
+
+FAILED: 1 of 24 attacks were stopped

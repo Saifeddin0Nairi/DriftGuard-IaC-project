@@ -1,9 +1,9 @@
 # evidence: 12_local_only
 # phase: 2
-# proves: Real AWS addresses are refused and all the traffic stays on this computer
+# proves: Real AWS addresses are refused, code that tries to leave the lab too, and all the traffic stays on this computer
 # command: python tools/local_only_test.py
-# started: 2026-12-25T04:52:58+01:00
-# seconds: 23.4
+# started: 2026-12-25T20:43:09+01:00
+# seconds: 37.0
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
@@ -15,10 +15,18 @@
 2. Plain terraform, without DriftGuard, with the same address
    terraform plan          exit 1  REFUSED by the rule in variables.tf
 
-3. Every host that Terraform contacts during a normal check
+3. Every host that the AWS provider contacts during a normal check
      39 requests to http://127.0.0.1:5000
 
 4. The same code, but the local address of S3 is forgotten on purpose
    terraform plan          exit 1  STOPPED on this computer after 8 s, nothing left it
+
+5. Code that tries to leave the lab by itself
+   a second provider with a real profile         REFUSED before Terraform started
+   the same one, in the folder .terraform        REFUSED before Terraform started
+   a program that starts at the deployment       REFUSED before Terraform started
+   a provider program that comes with the code   REFUSED before Terraform started
+   a state in another cloud                      REFUSED before Terraform started
+   a module from the internet                    REFUSED before Terraform started
 
 PASSED: real AWS addresses are refused, and all the traffic stays on this computer

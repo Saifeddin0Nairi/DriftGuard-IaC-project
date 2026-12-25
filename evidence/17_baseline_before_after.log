@@ -2,8 +2,8 @@
 # phase: 2
 # proves: Before and after: the baseline removes the false alerts after a deployment
 # command: python tools/baseline_demo.py
-# started: 2026-12-25T04:54:11+01:00
-# seconds: 48.6
+# started: 2026-12-25T20:22:48+01:00
+# seconds: 50.5
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

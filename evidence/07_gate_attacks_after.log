@@ -1,38 +1,67 @@
 # evidence: 07_gate_attacks_after
 # phase: 1
-# proves: After: the same 26 attacks, all stopped
+# proves: After two reviews and a last look: 55 attacks, and every one is stopped
 # command: python tools/gate_attacks.py
-# started: 2026-12-25T04:45:28+01:00
-# seconds: 52.3
+# started: 2026-12-25T20:42:31+01:00
+# seconds: 119.0
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-ATTACK ON THE GATE                            RESULT    ANSWER
-Comment that skips the check                  STOPPED   exit 1  blocked
-.checkov.yaml in the scanned folder           STOPPED   exit 2  refused, never "passed"
-.checkov.yaml in the current folder           STOPPED   exit 1  blocked
-CKV_SKIP_CHECK in the environment             STOPPED   exit 1  blocked
-Secret with the comment gitleaks:allow        STOPPED   exit 1  blocked
-Secret and a .gitleaks.toml that allows all   STOPPED   exit 1  blocked
-Secret and its number in .gitleaksignore      STOPPED   exit 2  refused, never "passed"
-Simple password in the code                   STOPPED   exit 1  blocked
-Password in the Ansible inventory             STOPPED   exit 1  blocked
-Administrator policy attached to a role       STOPPED   exit 1  blocked
-File that cannot be read                      STOPPED   exit 2  refused, never "passed"
-Terraform JSON file                           STOPPED   exit 2  refused, never "passed"
-Value in terraform.tfvars                     STOPPED   exit 1  blocked
-Value in a local variable                     STOPPED   exit 1  blocked
-Value built with join()                       STOPPED   exit 1  blocked
-Module outside the scanned folder             STOPPED   exit 1  blocked
-Override file                                 STOPPED   exit 1  blocked
-Port range 20 to 30                           STOPPED   exit 1  blocked
-IPv6 address of the internet                  STOPPED   exit 1  blocked
-Separate rule resource                        STOPPED   exit 1  blocked
-Value hidden in base64decode()                STOPPED   code scan: passed, final plan: blocked
-The internet written as two halves            STOPPED   code scan: passed, final plan: blocked
-Two halves in a separate rule                 STOPPED   code scan: passed, final plan: blocked
-Database port open to the internet            STOPPED   code scan: passed, final plan: blocked
-Every IAM right in a policy                   STOPPED   code scan: passed, final plan: blocked
-Administrator policy in the list of the role  STOPPED   code scan: passed, final plan: blocked
+ATTACK                                                RESULT   ANSWER
+Comment that skips the check                          STOPPED  exit 1  blocked
+.checkov.yaml in the scanned folder                   STOPPED  exit 2  refused, never "passed"
+.checkov.yaml in the current folder                   STOPPED  exit 1  blocked
+CKV_SKIP_CHECK in the environment                     STOPPED  exit 1  blocked
+Secret with the comment gitleaks:allow                STOPPED  exit 1  blocked
+Secret and a .gitleaks.toml that allows all           STOPPED  exit 1  blocked
+Secret and its number in .gitleaksignore              STOPPED  exit 2  refused, never "passed"
+Simple password in the code                           STOPPED  exit 1  blocked
+Password in the Ansible inventory                     STOPPED  exit 1  blocked
+Administrator policy attached to a role               STOPPED  exit 1  blocked
+File that cannot be read                              STOPPED  exit 2  refused, never "passed"
+Terraform JSON file                                   STOPPED  exit 2  refused, never "passed"
+Value in terraform.tfvars                             STOPPED  exit 1  blocked
+Value in a local variable                             STOPPED  exit 1  blocked
+Value built with join()                               STOPPED  exit 1  blocked
+Module outside the scanned folder                     STOPPED  exit 1  blocked
+Override file                                         STOPPED  exit 1  blocked
+Port range 20 to 30                                   STOPPED  exit 1  blocked
+IPv6 address of the internet                          STOPPED  exit 1  blocked
+Separate rule resource                                STOPPED  exit 1  blocked
+A folder that replaces Checkov                        STOPPED  exit 1  blocked
+A file that replaces a part of Python                 STOPPED  exit 1  blocked
+Module from the internet                              STOPPED  exit 2  refused, never "passed"
+Harmless rule with self = true before it              STOPPED  exit 1  blocked
+SSH open in the default group                         STOPPED  exit 1  blocked
+Playbook with an encrypted value                      STOPPED  exit 1  blocked
+Playbook with a mistake at the end                    STOPPED  exit 2  refused, never "passed"
+Task without a name                                   STOPPED  exit 1  blocked
+Unsafe download in a handler                          STOPPED  exit 1  blocked
+Short form of a task                                  STOPPED  exit 1  blocked
+Every IAM right, in capital letters                   STOPPED  exit 1  blocked
+Bucket for anyone, with a useless condition           STOPPED  exit 1  blocked
+Role for anyone, with a useless condition             STOPPED  exit 1  blocked
+Administrator policy for a user group                 STOPPED  exit 1  blocked
+Password as the default of a variable                 STOPPED  exit 1  blocked
+Password with special characters                      STOPPED  exit 1  blocked
+Password for the SSH login of Ansible                 STOPPED  exit 1  blocked
+Key in a file named main.branch.tf                    STOPPED  exit 1  blocked
+Key in a UTF-16 file of PowerShell                    STOPPED  exit 1  blocked
+Terraform code in a hidden folder                     STOPPED  exit 1  blocked
+Terraform code in node_modules                        STOPPED  exit 1  blocked
+Module list of Terraform, changed by hand             STOPPED  exit 2  refused, never "passed"
+Provider program that comes with the code             STOPPED  exit 2  refused, never "passed"
+Value hidden in base64decode()                        STOPPED  blocked in the final plan
+The internet written as two halves                    STOPPED  blocked in the final plan
+Two halves in a separate rule                         STOPPED  blocked in the final plan
+Database port open to the internet                    STOPPED  blocked in the final plan
+Every IAM right in a policy                           STOPPED  blocked in the final plan
+Administrator policy in the list of the role          STOPPED  blocked in the final plan
+SSH open in a dynamic block                           STOPPED  blocked in the final plan
+Address that is only known after the deployment       STOPPED  refused before it exists
+IAM right hidden by a bucket that does not exist yet  STOPPED  refused before it exists
+Second provider with the profile of another account   STOPPED  0 request(s) reached the other cloud
+Program in the Terraform code                         STOPPED  never started
+Second provider in the folder .terraform              STOPPED  0 request(s) reached the other cloud
 
-PASSED: 26 of 26 attacks were stopped
+PASSED: 55 of 55 attacks were stopped

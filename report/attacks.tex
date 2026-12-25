@@ -1,29 +1,61 @@
 % Written by tools/build_report.py. Do not edit.
-\newcommand{\AttacksBefore}{13}
-\newcommand{\AttacksNow}{26}
-\newcommand{\AttacksLeft}{Comment that skips the check & \stopped & \stopped\\
-.checkov.yaml in the scanned folder & \stopped & \stopped\\
-.checkov.yaml in the current folder & \gotin & \stopped\\
-CKV\_SKIP\_CHECK in the environment & \gotin & \stopped\\
-Secret with the comment gitleaks:allow & \stopped & \stopped\\
-Secret and a .gitleaks.toml that allows all & \stopped & \stopped\\
-Secret and its number in .gitleaksignore & \gotin & \stopped\\
-Simple password in the code & \gotin & \stopped\\
-Password in the Ansible inventory & \gotin & \stopped\\
-Administrator policy attached to a role & \gotin & \stopped\\
-File that cannot be read & \stopped & \stopped\\
-Terraform JSON file & \gotin & \stopped\\
-Value in terraform.tfvars & \stopped & \stopped\\}
-\newcommand{\AttacksRight}{Value in a local variable & \stopped & \stopped\\
-Value built with join() & \stopped & \stopped\\
-Module outside the scanned folder & \stopped & \stopped\\
-Override file & \stopped & \stopped\\
-Port range 20 to 30 & \stopped & \stopped\\
-IPv6 address of the internet & \stopped & \stopped\\
-Separate rule resource & \stopped & \stopped\\
-Value hidden in base64decode() & \gotin & \stopped\\
-The internet written as two halves & \gotin & \stopped\\
-Two halves in a separate rule & \gotin & \stopped\\
-Database port open to the internet & \gotin & \stopped\\
-Every IAM right in a policy & \gotin & \stopped\\
-Administrator policy in the list of the role & \gotin & \stopped\\}
+\newcommand{\AttacksTotal}{55}
+\newcommand{\AttacksWorked}{41}
+\newcommand{\SecondWorked}{23}
+\newcommand{\ThirdWorked}{5}
+\newcommand{\AttacksNow}{55}
+\newcommand{\AttacksLeft}{Comment that skips the check & \yes & \yes\\
+.checkov.yaml in the scanned folder & \yes & \yes\\
+.checkov.yaml in the current folder & \no & \yes\\
+CKV\_SKIP\_CHECK in the environment & \no & \yes\\
+Secret with the comment gitleaks:allow & \yes & \yes\\
+Secret and a .gitleaks.toml that allows all & \yes & \yes\\
+Secret and its number in .gitleaksignore & \no & \yes\\
+Simple password in the code & \no & \yes\\
+Password in the Ansible inventory & \no & \yes\\
+Administrator policy attached to a role & \no & \yes\\
+File that cannot be read & \yes & \yes\\
+Terraform JSON file & \no & \yes\\
+Value in terraform.tfvars & \yes & \yes\\
+Value in a local variable & \yes & \yes\\
+Value built with join() & \yes & \yes\\
+Module outside the scanned folder & \yes & \yes\\
+Override file & \yes & \yes\\
+Port range 20 to 30 & \yes & \yes\\
+IPv6 address of the internet & \yes & \yes\\
+Separate rule resource & \yes & \yes\\
+Value hidden in base64decode() & \no & \yes\\
+The internet written as two halves & \no & \yes\\
+Two halves in a separate rule & \no & \yes\\
+Database port open to the internet & \no & \yes\\
+Every IAM right in a policy & \no & \yes\\
+Administrator policy in the list of the role & \no & \yes\\
+A folder that replaces Checkov & \no & \yes\\
+A file that replaces a part of Python & \no & \yes\\}
+\newcommand{\AttacksRight}{Module from the internet & \no & \yes\\
+Harmless rule with self = true before it & \no & \yes\\
+SSH open in the default group & \no & \yes\\
+Playbook with an encrypted value & \no & \yes\\
+Playbook with a mistake at the end & \no & \yes\\
+Task without a name & \no & \yes\\
+Unsafe download in a handler & \no & \yes\\
+Short form of a task & \no & \yes\\
+Every IAM right, in capital letters & \no & \yes\\
+Bucket for anyone, with a useless condition & \no & \yes\\
+Role for anyone, with a useless condition & \no & \yes\\
+Administrator policy for a user group & \no & \yes\\
+Password as the default of a variable & \no & \yes\\
+Password with special characters & \no & \yes\\
+Password for the SSH login of Ansible & \no & \yes\\
+Key in a file named main.branch.tf & \no & \yes\\
+Key in a UTF-16 file of PowerShell & \no & \yes\\
+SSH open in a dynamic block & \yes & \yes\\
+Address that is only known after the deployment & \no & \yes\\
+IAM right hidden by a bucket that does not exist yet & \no & \yes\\
+Second provider with the profile of another account & \no & \yes\\
+Program in the Terraform code & \no & \yes\\
+Terraform code in a hidden folder & \no & \yes\\
+Terraform code in node\_modules & \no & \yes\\
+Module list of Terraform, changed by hand & \no & \yes\\
+Provider program that comes with the code & \no & \yes\\
+Second provider in the folder .terraform & \no & \yes\\}

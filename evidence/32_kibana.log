@@ -2,8 +2,8 @@
 # phase: 6
 # proves: The same alerts in Kibana, with ECS field names and without any translation
 # command: browser http://127.0.0.1:5602/app/discover#/?_g=(filters:!(),time:(from:now-6h,to:now))&_a=(columns:!(event.severity,rule.name,driftguard.resource,driftguard.change),dataSource:(dataViewId:driftguard,type:dataView),filters:!(),interval:auto,query:(language:kuery,query:'event.kind:alert'),sort:!(!('@timestamp',desc)))
-# started: 2026-12-25T05:03:14+01:00
-# seconds: 12.5
+# started: 2026-12-25T20:32:32+01:00
+# seconds: 14.4
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
@@ -87,7 +87,7 @@ Auto interval
 No breakdown
 Chart type:
 bar chart
-Dec 24, 2026 @ 23:03:19.340 - Dec 25, 2026 @ 05:03:19.340 (interval: Auto - 5 minutes)
+Dec 25, 2026 @ 14:32:37.631 - Dec 25, 2026 @ 20:32:37.631 (interval: Auto - 5 minutes)
 Documents
 7 documents
 View as
@@ -116,7 +116,7 @@ driftguard.change
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 05:01:56.389
+Dec 25, 2026 @ 20:31:08.587
 ↦
 99
 ↦
@@ -130,7 +130,7 @@ added tcp 22 from 0.0.0.0/0
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 05:00:07.088
+Dec 25, 2026 @ 20:29:15.785
 ↦
 99
 ↦
@@ -144,7 +144,7 @@ the whole resource was deleted
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 05:00:07.088
+Dec 25, 2026 @ 20:29:15.785
 ↦
 99
 ↦
@@ -158,7 +158,7 @@ now: Allow s3:GetObject on driftguard-lab-reports/* for anyone
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 05:00:07.087
+Dec 25, 2026 @ 20:29:15.784
 ↦
 99
 ↦
@@ -172,7 +172,7 @@ added arn:aws:iam::aws:policy/AdministratorAccess
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 05:00:07.087
+Dec 25, 2026 @ 20:29:15.784
 ↦
 99
 ↦
@@ -186,7 +186,7 @@ now: Allow * on *
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 04:59:03.846
+Dec 25, 2026 @ 20:28:03.819
 ↦
 99
 ↦
@@ -200,7 +200,7 @@ new files are copied to arn:aws:s3:::other-account-copy
 ✄𐘗
 ✄𐘗
 ✄𐘗
-Dec 25, 2026 @ 04:57:43.998
+Dec 25, 2026 @ 20:26:36.771
 ↦
 99
 ↦

@@ -58,7 +58,7 @@ def start(port: int, secret: str) -> ThreadingHTTPServer:
     """Start in the background. Port 0 means any free port."""
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.secret, server.alerts = secret, []
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
     return server
 
 

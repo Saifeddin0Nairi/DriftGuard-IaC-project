@@ -2,16 +2,21 @@
 # phase: 1
 # proves: Safe code passes the gate (exit code 0)
 # command: driftguard scan
-# started: 2026-12-25T04:48:32+01:00
-# seconds: 11.5
+# started: 2026-12-25T20:41:16+01:00
+# seconds: 6.3
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-Scan of lab with Checkov and Gitleaks, 10.7 s
+Scan of lab with Checkov and Gitleaks, 5.7 s
 
-Reported, but not blocking: 8 result(s) of 7 check(s)
+Not visible in the code. "driftguard deploy" checks these values in the final plan:
+    aws_s3_bucket_policy.reports (terraform/storage.tf:33)
+
+Reported, but not blocking: 9 result(s) of 8 check(s)
     CKV2_AWS_11, CKV2_AWS_5, CKV2_AWS_61, CKV2_AWS_62, CKV_AWS_144, CKV_AWS_145
-    CKV_AWS_18
-Reports: scan-lab.json, scan-lab.junit.xml (folder data/reports)
+    CKV_AWS_18, DG-PLAN-01
+Reports in data/reports:
+    scan-lab.json
+    scan-lab.junit.xml
 
-PASSED: 41 checks passed, no blocking problem, no secret
+PASSED: 59 checks passed, no blocking problem, no secret

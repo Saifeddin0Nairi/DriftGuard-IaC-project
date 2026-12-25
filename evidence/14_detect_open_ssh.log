@@ -2,12 +2,12 @@
 # phase: 2
 # proves: Third possible answer: drift. Open SSH is critical (exit code 2)
 # command: driftguard detect --no-alert
-# started: 2026-12-25T04:53:28+01:00
-# seconds: 13.7
+# started: 2026-12-25T20:22:04+01:00
+# seconds: 13.9
 # exit code: 2
 # expected: 2
 # ------------------------------------------------------------
-RESULT: DRIFT    (12.8 s)
+RESULT: DRIFT    (13.5 s)
 
 CRITICAL  aws_security_group.admin
   rule    DG-NET-01  Administration or database port open to the internet

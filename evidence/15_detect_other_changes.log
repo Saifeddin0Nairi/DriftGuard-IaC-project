@@ -2,12 +2,12 @@
 # phase: 2
 # proves: A public bucket, a changed IAM policy, the default group and a hidden group are found too
 # command: driftguard detect --no-alert
-# started: 2026-12-25T04:53:47+01:00
-# seconds: 13.4
+# started: 2026-12-25T20:22:22+01:00
+# seconds: 16.1
 # exit code: 2
 # expected: 2
 # ------------------------------------------------------------
-RESULT: DRIFT    (12.5 s)
+RESULT: DRIFT    (15.5 s)
 
 CRITICAL  aws_default_security_group.lab
   rule    DG-NET-01  Administration or database port open to the internet
@@ -18,8 +18,7 @@ CRITICAL  aws_default_security_group.lab
 CRITICAL  aws_iam_role_policy.read_reports
   rule    DG-IAM-01  Administrator rights in a policy
   change  now: Allow * on *
-  why     The owner of this policy can do everything. One stolen machine becomes a stolen
-          account.
+  why     The owner of this policy can do everything, or can take every other right.
   repair  Terraform can restore the code version
 
 CRITICAL  aws_iam_role_policy_attachments_exclusive.reader

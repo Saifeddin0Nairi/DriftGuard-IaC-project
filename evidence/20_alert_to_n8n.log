@@ -2,12 +2,12 @@
 # phase: 3
 # proves: The alert reaches n8n, which answers with a decision and a ticket
 # command: driftguard detect
-# started: 2026-12-25T04:57:30+01:00
-# seconds: 13.5
+# started: 2026-12-25T20:26:23+01:00
+# seconds: 13.3
 # exit code: 2
 # expected: 2
 # ------------------------------------------------------------
-RESULT: DRIFT    (12.4 s)
+RESULT: DRIFT    (12.7 s)
 
 CRITICAL  aws_security_group.admin
   rule    DG-NET-01  Administration or database port open to the internet

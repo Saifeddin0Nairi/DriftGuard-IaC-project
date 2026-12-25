@@ -1,0 +1,19 @@
+# evidence: 40_last_look_before
+# phase: 7
+# proves: Before the last look: its 5 new attacks on the version of commit 3b33e0c. All of them worked (useful failure)
+# command: python tools/gate_attacks.py --round 3 --version 3b33e0c
+# started: 2026-12-25T20:46:03+01:00
+# seconds: 33.4
+# exit code: 1
+# expected: 1
+# ------------------------------------------------------------
+These attacks run against the version of commit 3b33e0c.
+
+ATTACK                                                RESULT   ANSWER
+Terraform code in a hidden folder                     FAILED   exit 0  PASSED
+Terraform code in node_modules                        FAILED   exit 0  PASSED
+Module list of Terraform, changed by hand             FAILED   exit 0  PASSED
+Provider program that comes with the code             FAILED   exit 0  PASSED
+Second provider in the folder .terraform              FAILED   2 request(s) reached the other cloud
+
+FAILED: 0 of 5 attacks were stopped

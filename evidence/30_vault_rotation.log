@@ -2,8 +2,8 @@
 # phase: 6
 # proves: The webhook secret comes from Vault, and it is changed without touching the code
 # command: python tools/vault_demo.py
-# started: 2026-12-25T05:02:00+01:00
-# seconds: 7.1
+# started: 2026-12-25T20:31:11+01:00
+# seconds: 6.6
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

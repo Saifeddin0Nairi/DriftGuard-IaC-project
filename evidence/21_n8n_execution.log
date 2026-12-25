@@ -2,17 +2,17 @@
 # phase: 3
 # proves: What n8n really did for this alert, node by node
 # command: python tools/n8n_container_test.py --show INC-0001
-# started: 2026-12-25T04:57:47+01:00
-# seconds: 1.4
+# started: 2026-12-25T20:26:39+01:00
+# seconds: 0.9
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
 INC-0001, read in the database of the throwaway n8n
-n8n execution 8: success, started 2026-12-25 03:57:44
-  1. Receive the alert           success (1 ms)
+n8n execution 8: success, started 2026-12-25 19:26:36
+  1. Receive the alert           success (0 ms)
   2. Is it a DriftGuard alert?   success (6 ms)
-  3. How serious?                success (5 ms)
-  4. Critical: approve now       success (0 ms)
+  3. How serious?                success (6 ms)
+  4. Critical: approve now       success (1 ms)
   5. Write the ticket            success (5 ms)
   6. Send the decision back      success (1 ms)
   received: INC-0001, critical, added tcp 22 from 0.0.0.0/0

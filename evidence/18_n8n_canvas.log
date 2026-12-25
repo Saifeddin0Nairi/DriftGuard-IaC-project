@@ -2,8 +2,8 @@
 # phase: 3
 # proves: The workflow in the real editor of n8n 2.44.7 (preview mode, no account). The red mark means that the exported file contains no credential
 # command: browser http://127.0.0.1:5680/workflows/demo with soar/driftguard-alert.workflow.json
-# started: 2026-12-25T04:56:27+01:00
-# seconds: 29.1
+# started: 2026-12-25T20:25:25+01:00
+# seconds: 25.1
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------

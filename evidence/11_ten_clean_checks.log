@@ -2,21 +2,21 @@
 # phase: 2
 # proves: Ten clean checks give no false alert
 # command: driftguard watch --every 1s --count 10
-# started: 2026-12-25T04:51:28+01:00
-# seconds: 87.9
+# started: 2026-12-25T20:20:09+01:00
+# seconds: 86.1
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
 Checking every 1 s. Press Ctrl+C to stop.
-04:51:38  check 1   CLEAN  (9.6 s)
-04:51:47  check 2   CLEAN  (8.7 s)
-04:51:56  check 3   CLEAN  (8.5 s)
-04:52:04  check 4   CLEAN  (8.7 s)
-04:52:13  check 5   CLEAN  (8.6 s)
-04:52:22  check 6   CLEAN  (8.6 s)
-04:52:30  check 7   CLEAN  (8.5 s)
-04:52:38  check 8   CLEAN  (8.5 s)
-04:52:47  check 9   CLEAN  (8.6 s)
-04:52:56  check 10  CLEAN  (8.7 s)
+20:20:19  check 1   CLEAN  (9.0 s)
+20:20:27  check 2   CLEAN  (8.6 s)
+20:20:36  check 3   CLEAN  (8.5 s)
+20:20:44  check 4   CLEAN  (8.5 s)
+20:20:53  check 5   CLEAN  (8.4 s)
+20:21:01  check 6   CLEAN  (8.4 s)
+20:21:10  check 7   CLEAN  (8.7 s)
+20:21:18  check 8   CLEAN  (8.6 s)
+20:21:27  check 9   CLEAN  (8.4 s)
+20:21:35  check 10  CLEAN  (8.5 s)
 
 10 x clean, 0 new alert(s)
