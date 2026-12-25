@@ -1,11 +1,16 @@
-"""Prove that DriftGuard cannot touch a real AWS account: three locks, and the real traffic."""
+"""Prove that DriftGuard cannot touch a real AWS account: three locks, and the real traffic.
+
+The lab must be deployed before: driftguard lab up, driftguard deploy
+"""
 from __future__ import annotations
 
 import collections
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 
 from common import ROOT, use_project_python
 
@@ -51,6 +56,21 @@ def main() -> int:
         print(f"   {count:>4} requests to {host}")
     local = bool(hosts) and all(re.fullmatch(r"http://127\.0\.0\.1:\d+", host) for host in hosts)
     good &= local
+
+    print("\n4. The same code, but the local address of S3 is forgotten on purpose")
+    copy = settings.data / "tmp" / "forgotten-service"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(settings.code, copy)
+    provider = copy / "providers.tf"
+    text = provider.read_text("utf-8")
+    provider.write_text(re.sub(r"\n\s+s3\s+= var\.aws_endpoint", "", text), "utf-8")
+    clock = time.perf_counter()
+    done = run("terraform", f"-chdir={copy}", "plan", "-no-color", "-lock=false", **safe_environment(settings))
+    shutil.rmtree(copy)
+    stopped = done.returncode == 1 and "proxyconnect" in done.stderr and "127.0.0.1:9" in done.stderr
+    good &= stopped and provider.exists() is False
+    print(f"   terraform plan          exit {done.returncode}  "
+          f"{f'STOPPED on this computer after {time.perf_counter() - clock:.0f} s, nothing left it' if stopped else 'NOT stopped'}")
     print(f"\n{'PASSED: real AWS addresses are refused, and all the traffic stays on this computer' if good else 'FAILED'}")
     return 0 if good else 1
 

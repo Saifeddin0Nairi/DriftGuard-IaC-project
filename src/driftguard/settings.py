@@ -23,6 +23,14 @@ FAKE_CREDENTIALS = {"aws_access_key_id": "testing", "aws_secret_access_key": "te
 class DriftGuardError(Exception):
     """A problem the user can understand and fix. Shown without a traceback."""
 
+    exit_code = 1
+
+
+class ScanError(DriftGuardError):
+    """The gate could not finish. Different from "blocked", so a pipeline can see the difference."""
+
+    exit_code = 2
+
 
 class UnsafeEndpoint(DriftGuardError):
     """The AWS address is not on this computer."""

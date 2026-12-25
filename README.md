@@ -55,3 +55,26 @@ To use the commands one by one, open the environment (`.tools\venv\Scripts\activ
 
 `driftguard watch --every 5m` repeats the check. `driftguard detect` has four possible answers: clean (0),
 drift (2), code not deployed (3), lab not running (4).
+
+## Results
+
+Lab results, measured on one computer with a local AWS emulator ([metrics.json](results/metrics.json)). They are
+not promises for a real account.
+
+| Measure | Median | Maximum | Runs |
+|---|---|---|---|
+| From the manual change to the alert, one check every 30 s | 22.0 s | 30.3 s | 10 |
+| One check of the lab | 11.8 s | 12.0 s | 12 |
+| Scan before deployment | 6.9 s | 7.0 s | 5 |
+
+| Test | Result |
+|---|---|
+| Unsafe example | Blocked, 13 problems with their reason |
+| Leaked key in a temporary copy | Blocked, and the key is never printed |
+| Ten checks without any change | No false alert |
+| SSH opened to 0.0.0.0/0 by hand | Found, critical |
+| Public bucket, changed IAM policy, hidden security group | All found |
+| Repair without approval | Refused, checked in the cloud itself |
+| Whole story from zero | Passed twice |
+
+Every result has its command, output, exit code and image in the [evidence index](evidence/INDEX.md).

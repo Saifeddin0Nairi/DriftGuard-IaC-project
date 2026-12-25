@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .detector import CLEAN, DRIFT, EMPTY, LAB_DOWN, changes_in, check, fingerprint, only_filled, same
 from .events import write_event
+from .inventory import emulator_answers
 from .incidents import APPROVED, NEEDS_HANDS, REPAIRED, Incidents
 from .rules import Change, Rules
 from .settings import DriftGuardError, Settings
@@ -40,33 +41,44 @@ def store_baseline(terraform: Terraform, expected, planned: tuple[bool, Path] | 
     return strange
 
 
+def filled_by_aws(settings: Settings):
+    """After a deployment, only two differences are normal: an empty place that was filled, and an echo."""
+    echoes = Rules(settings.root / "rules" / "severity.yml").echoes
+    return lambda change: change.kind == "changed" and (
+        only_filled(change.before, change.after) or f"{change.type}.{change.attribute}" in echoes)
+
+
 def deploy(settings: Settings) -> list[str]:
     """Deploy the code of lab/terraform. Returns what was deployed. The gate runs before (see cli.py)."""
-    incidents = Incidents(settings)
+    incidents, terraform = Incidents(settings), Terraform(settings)
+    unfinished = settings.data / "deployment-unfinished"
+    if unfinished.exists() and emulator_answers(settings):
+        # The last deployment was interrupted before its baseline. Without this line, the values
+        # filled in by AWS would look like manual changes, and every new deployment would be refused.
+        store_baseline(terraform, filled_by_aws(settings))
     before = check(settings, incidents.unresolved())
-    if before.status == LAB_DOWN and "restarted" not in before.detail:
+    if before.status == LAB_DOWN and not before.restarted:
         raise DriftGuardError(before.detail)
     if before.status == DRIFT:
         raise DriftGuardError(
             "REFUSED: somebody changed the lab by hand. A deployment would overwrite that change without "
             "any approval.\nRun first: driftguard detect")
     if before.status == CLEAN:
+        unfinished.unlink(missing_ok=True)
         return []
-    terraform = Terraform(settings)
-    if before.status == LAB_DOWN:  # the emulator restarted: make a new plan for an empty cloud
-        terraform.init()
+    if before.restarted:  # make a new plan for an empty cloud
         terraform.plan("normal")
+    unfinished.write_text("see deploy() in repair.py")
     terraform.apply(terraform.plans / "normal.tfplan")  # the plan that the check has just made
     with ThreadPoolExecutor() as pool:
         rest = pool.submit(terraform.plan, "after")
         baseline = pool.submit(terraform.plan, "baseline", "-refresh-only")
     if rest.result()[0]:
         raise DriftGuardError("The deployment is not complete: Terraform still wants to change something")
-    echoes = Rules(settings.root / "rules" / "severity.yml").echoes
-    strange = store_baseline(terraform, lambda change: change.kind == "changed" and (
-        only_filled(change.before, change.after) or f"{change.type}.{change.attribute}" in echoes), baseline.result())
+    strange = store_baseline(terraform, filled_by_aws(settings), baseline.result())
     if strange:
         raise DriftGuardError(f"{strange[0].address} changed during the deployment. Run: driftguard detect")
+    unfinished.unlink()
     deployed = before.pending or sorted(terraform.resources())
     write_event(settings, "lab-deployed", f"{len(deployed)} resource(s) deployed", types=("creation",))
     return deployed

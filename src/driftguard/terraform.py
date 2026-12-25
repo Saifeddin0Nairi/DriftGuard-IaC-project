@@ -50,8 +50,11 @@ class Terraform:
             [str(self.settings.root / ".tools" / "bin"), os.environ.get("PATH", "")]))
         if not program:
             raise DriftGuardError("terraform is not installed. Run: python tools/bootstrap.py")
-        done = subprocess.run([program, f"-chdir={self.settings.code}", *args], capture_output=True,
-                              text=True, encoding="utf-8", env=safe_environment(self.settings, online))
+        try:
+            done = subprocess.run([program, f"-chdir={self.settings.code}", *args], capture_output=True, text=True,
+                                  encoding="utf-8", env=safe_environment(self.settings, online), timeout=900)
+        except subprocess.TimeoutExpired as error:
+            raise DriftGuardError(f"terraform {args[0]} did not finish in 15 minutes") from error
         if done.returncode not in allowed:
             raise DriftGuardError(f"terraform {args[0]} failed:\n{(done.stderr or done.stdout).strip()[-1500:]}")
         return done

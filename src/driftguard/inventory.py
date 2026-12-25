@@ -4,7 +4,7 @@ from __future__ import annotations
 import requests
 
 from .rules import Change
-from .settings import Settings, require_local
+from .settings import DriftGuardError, Settings, require_local
 
 NAME_IN_STATE = {"aws_vpc": "id", "aws_security_group": "id", "aws_s3_bucket": "bucket", "aws_iam_role": "name"}
 
@@ -21,7 +21,15 @@ def emulator_answers(settings: Settings) -> bool:
 
 def real_resources(settings: Settings) -> dict[str, dict[str, dict]]:
     """{type: {name: details}}. The default VPC, its group, and the roles of AWS itself are ignored."""
-    import boto3  # slow to import: only when it is needed
+    from botocore.exceptions import BotoCoreError, ClientError  # slow to import: only when needed
+    try:
+        return _ask(settings)
+    except (BotoCoreError, ClientError) as error:
+        raise DriftGuardError(f"The cloud stopped answering during the check ({type(error).__name__})") from error
+
+
+def _ask(settings: Settings) -> dict[str, dict[str, dict]]:
+    import boto3
 
     ec2, s3, iam = (boto3.client(name, **settings.aws) for name in ("ec2", "s3", "iam"))
     groups = [group for page in ec2.get_paginator("describe_security_groups").paginate()

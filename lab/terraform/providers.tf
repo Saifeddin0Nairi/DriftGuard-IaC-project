@@ -20,6 +20,7 @@ provider "aws" {
   region                      = var.region
   skip_credentials_validation = true
   skip_metadata_api_check     = true
+  max_retries                 = 3 # an address that does not answer must fail quickly
   s3_use_path_style           = true
 
   endpoints {

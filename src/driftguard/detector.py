@@ -22,6 +22,7 @@ EMPTY = (None, "", [], {})
 class Check:
     status: str
     detail: str = ""
+    restarted: bool = False                             # the emulator answers, but it lost everything
     findings: list[dict] = field(default_factory=list)
     pending: list[str] = field(default_factory=list)    # code that is not deployed yet
     restore: list[dict] = field(default_factory=list)   # every changed value, as it was before
@@ -132,7 +133,7 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
         return answer(LAB_DOWN, f"Nothing answers on {settings.endpoint}. Start it with: driftguard lab up")
     state, real = terraform.resources(), real_resources(settings)
     if nothing_left(state, real):
-        return answer(LAB_DOWN, "The emulator restarted and is empty. Deploy again with: driftguard deploy")
+        return answer(LAB_DOWN, "The emulator restarted and is empty. Deploy again with: driftguard deploy", restarted=True)
 
     terraform.init()
     with ThreadPoolExecutor() as pool:  # both plans only read, so they can run at the same time
@@ -149,7 +150,10 @@ def check(settings: Settings, unresolved: list[dict] = ()) -> Check:
     restore = [{"address": change.address, "type": change.type, "attribute": change.attribute, "before": change.before}
                for change in drift]
     if findings:
-        return answer(DRIFT, findings=findings, pending=pending, restore=restore)
+        interrupted = (settings.data / "deployment-unfinished").exists()
+        return answer(DRIFT, "The last deployment was interrupted, so some changes can be false alerts. "
+                      "Finish it with: driftguard deploy" if interrupted else "",
+                      findings=findings, pending=pending, restore=restore)
     if pending:
         return answer(NOT_DEPLOYED, "The code contains resources or settings that are not deployed yet.", pending=pending)
     return answer(CLEAN)

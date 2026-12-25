@@ -1,5 +1,6 @@
 from driftguard.detector import changes_in, fingerprint, only_filled, same, with_unresolved
 from driftguard.inventory import nothing_left, unmanaged
+from driftguard.repair import filled_by_aws
 from driftguard.rules import Change
 
 STATE = {
@@ -30,6 +31,14 @@ def test_null_and_empty_are_not_drift():
 def test_two_layouts_of_the_same_json_are_not_drift():
     assert same('{"a": 1, "b": [2]}', '{"b":[2],"a":1}')
     assert not same('{"a": 1}', '{"a": 2}')
+
+
+def test_only_expected_differences_go_in_the_baseline(settings):
+    normal = filled_by_aws(settings)
+    assert normal(Change("aws_iam_role.r", "aws_iam_role", "tags", "changed", None, {"a": 1}))         # empty place filled
+    assert normal(Change("aws_s3_bucket.r", "aws_s3_bucket", "versioning", "changed", [False], [True]))  # echo
+    assert not normal(Change("aws_security_group.a", "aws_security_group", "ingress", "changed", [1], [1, 2]))
+    assert not normal(Change("aws_vpc.v", "aws_vpc", "*", "deleted", {"id": 1}))
 
 
 def test_only_filled():

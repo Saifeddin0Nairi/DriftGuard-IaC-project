@@ -36,14 +36,27 @@ def docker(*args: str, check: bool = True) -> str:
     return done.stdout + done.stderr
 
 
+def credential_for(secret: str) -> dict:
+    return {"id": "driftguardcred01", "name": "DriftGuard webhook secret", "type": "httpHeaderAuth",
+            "data": {"name": "X-DriftGuard-Token", "value": secret}}
+
+
+def change_secret(secret: str) -> None:
+    """Replace the secret in the running throwaway n8n."""
+    with tempfile.TemporaryDirectory(dir=ROOT / "data" / "tmp", prefix="n8n-") as folder:
+        file = Path(folder) / "new-credential.json"
+        file.write_text(json.dumps([credential_for(secret)]), "utf-8")
+        docker("cp", str(file), f"{NAME}:/tmp/new-credential.json")
+    docker("exec", NAME, "n8n", "import:credentials", "--input=/tmp/new-credential.json")
+
+
 def start(secret: str) -> str:
     """Returns the address of the webhook, when it is ready."""
     import requests
 
     docker("rm", "-f", NAME, check=False)
     workflow = json.loads(WORKFLOW.read_text("utf-8"))
-    credential = {"id": "driftguardcred01", "name": "DriftGuard webhook secret", "type": "httpHeaderAuth",
-                  "data": {"name": "X-DriftGuard-Token", "value": secret}}
+    credential = credential_for(secret)
     for node in workflow["nodes"]:
         if node["type"].endswith(".webhook"):
             node["credentials"] = {"httpHeaderAuth": {"id": credential["id"], "name": credential["name"]}}

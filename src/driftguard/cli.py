@@ -1,4 +1,4 @@
-"""The command line: driftguard scan | deploy | detect | watch | incidents | approve | repair | lab | soar."""
+"""The command line. Run "driftguard --help" for the list of commands."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,7 @@ from . import __version__
 from .lock import only_one
 from .settings import DriftGuardError, load_settings, require_local
 
-OK, FAILED, ERROR = 0, 1, 1
+OK, FAILED = 0, 1
 
 
 def print_scan(result: dict) -> None:
@@ -248,6 +248,16 @@ def command_soar(args, settings) -> int:
     return OK
 
 
+def command_dashboard(args, settings) -> int:
+    from .dashboard import build
+    path = build(settings)
+    print(f"Dashboard written: {path}")
+    if args.open:
+        import webbrowser
+        webbrowser.open(path.as_uri())
+    return OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="driftguard", description="Scan before deploy, watch after deploy.")
     parser.add_argument("--version", action="version", version=f"driftguard {__version__}")
@@ -272,6 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
     approve.add_argument("--by", help="who approves (default: the user name)")
     approve.add_argument("--yes", action="store_true", help="do not ask to confirm")
     add("repair", command_repair, "restore the code version of an approved incident").add_argument("id")
+    add("dashboard", command_dashboard, "make a local web page from the events").add_argument(
+        "--open", action="store_true", help="open it in the browser")
     soar = add("soar", command_soar, "install the workflow in n8n, or show what n8n did for an incident")
     soar.add_argument("action", choices=["install", "show"])
     soar.add_argument("id", nargs="?", help="incident, for \"show\"")
@@ -287,7 +299,7 @@ def main() -> int:
         return args.run(args, load_settings())
     except DriftGuardError as error:
         print(error, file=sys.stderr)
-        return ERROR
+        return error.exit_code
     except KeyboardInterrupt:
         print("\nStopped.")
         return 130

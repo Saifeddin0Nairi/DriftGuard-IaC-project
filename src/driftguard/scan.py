@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .settings import DriftGuardError, Settings, read_rules
+from .settings import ScanError, Settings, read_rules
 
 LEAKS_FOUND = 3  # our own exit code for Gitleaks, because 1 also means "it crashed"
 
@@ -33,14 +33,14 @@ def checkov_command(root: Path) -> list[str]:
             return [str(python), "-m", "checkov.main"]
     if found := shutil.which("checkov"):
         return [found]
-    raise DriftGuardError("Checkov is not installed. Run: python tools/bootstrap.py")
+    raise ScanError("Checkov is not installed. Run: python tools/bootstrap.py")
 
 
 def run_checkov(root: Path, target: Path) -> list[dict]:
     """Run Checkov and return its reports, one per language."""
     hidden = [name for name in (".checkov.yml", ".checkov.yaml") if (target / name).exists()]
     if hidden:
-        raise DriftGuardError(f"{hidden[0]} in the scanned folder could switch checks off. Remove it.")
+        raise ScanError(f"{hidden[0]} in the scanned folder could switch checks off. Remove it.")
     done = subprocess.run(
         [*checkov_command(root), "-d", str(target), "--framework", "terraform", "ansible",
          "--skip-download", "--soft-fail", "-o", "json"],
@@ -50,13 +50,13 @@ def run_checkov(root: Path, target: Path) -> list[dict]:
             raise ValueError(f"exit code {done.returncode}")
         reports = json.loads(done.stdout)
     except ValueError as error:
-        raise DriftGuardError(f"Checkov did not finish ({error}):\n{done.stderr[-800:]}") from error
+        raise ScanError(f"Checkov did not finish ({error}):\n{done.stderr[-800:]}") from error
     reports = reports if isinstance(reports, list) else [reports]
     unread = [name for report in reports for name in report.get("results", {}).get("parsing_errors", [])]
     if unread:
-        raise DriftGuardError("Checkov cannot read: " + ", ".join(Path(name).name for name in unread))
+        raise ScanError("Checkov cannot read: " + ", ".join(Path(name).name for name in unread))
     if not any(report.get("results") for report in reports):
-        raise DriftGuardError(f"Checkov found no Terraform or Ansible code in {target}")
+        raise ScanError(f"Checkov found no Terraform or Ansible code in {target}")
     return reports
 
 
@@ -64,7 +64,7 @@ def run_gitleaks(root: Path, target: Path, report: Path) -> list[dict]:
     """Run Gitleaks. The secret itself is hidden, also in the report."""
     program = shutil.which("gitleaks", path=os.pathsep.join([str(root / ".tools" / "bin"), os.environ.get("PATH", "")]))
     if not program:
-        raise DriftGuardError("Gitleaks is not installed. Run: python tools/bootstrap.py")
+        raise ScanError("Gitleaks is not installed. Run: python tools/bootstrap.py")
     report.unlink(missing_ok=True)
     done = subprocess.run(
         [program, "dir", str(target), "--config", str(root / "rules" / "gitleaks.toml"), "--redact",
@@ -72,7 +72,7 @@ def run_gitleaks(root: Path, target: Path, report: Path) -> list[dict]:
          "--report-format", "json", "--report-path", str(report)],
         capture_output=True, text=True, encoding="utf-8", cwd=root)
     if done.returncode not in (0, LEAKS_FOUND) or not report.exists():
-        raise DriftGuardError(f"Gitleaks did not finish (exit code {done.returncode}):\n{done.stderr[-800:]}")
+        raise ScanError(f"Gitleaks did not finish (exit code {done.returncode}):\n{done.stderr[-800:]}")
     return json.loads(report.read_text("utf-8"))
 
 
@@ -117,7 +117,7 @@ def scan(settings: Settings, target: Path) -> dict:
     """Scan one folder, save the reports, and return the result."""
     target = target.resolve()
     if not target.is_dir():
-        raise DriftGuardError(f"{target} is not a folder")
+        raise ScanError(f"{target} is not a folder")
     started = time.perf_counter()
     folder = settings.data / "reports"
     folder.mkdir(parents=True, exist_ok=True)

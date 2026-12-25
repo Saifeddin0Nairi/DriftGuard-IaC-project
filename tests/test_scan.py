@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from driftguard import scan as gate
-from driftguard.settings import ROOT, DriftGuardError
+from driftguard.settings import ROOT, DriftGuardError, ScanError
 
 POLICY = gate.load_policy(ROOT)
 
@@ -52,8 +52,9 @@ def fake_run(code=0, output=""):
 def test_checkov_problems_are_errors_not_passes(tmp_path, monkeypatch, code, output):
     monkeypatch.setattr(gate, "checkov_command", lambda root: ["checkov"])
     monkeypatch.setattr(gate.subprocess, "run", fake_run(code, output))
-    with pytest.raises(DriftGuardError):
+    with pytest.raises(ScanError) as error:
         gate.run_checkov(ROOT, tmp_path)
+    assert error.value.exit_code == 2  # 1 means "blocked": a pipeline must see the difference
 
 
 def test_gitleaks_crash_is_an_error(tmp_path, monkeypatch):
