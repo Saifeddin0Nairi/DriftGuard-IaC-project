@@ -68,17 +68,18 @@ def rules() -> dict:
 
 
 def attacks() -> list[str]:
-    """Each attack before the review that found it, and now."""
-    first, second, now = (dict(re.findall(r"^(.+?)\s{2,}(STOPPED|FAILED)\s", evidence_log(name), re.M))
-                          for name in ("06_gate_attacks_before", "37_second_review_before", "07_gate_attacks_after"))
-    before = first | second
+    """Each attack on the version in which it was found, and now."""
+    first, second, third, now = (dict(re.findall(r"^(.+?)\s{2,}(STOPPED|FAILED)\s", evidence_log(name), re.M)) for name in (
+        "06_gate_attacks_before", "37_second_review_before", "40_last_look_before", "07_gate_attacks_after"))
+    before = first | second | third
     if set(before) != set(now):
         sys.exit(f"the attack logs do not have the same attacks: {set(before) ^ set(now)}")
-    mark, order = {"STOPPED": "\\yes", "FAILED": "\\no"}, [*first, *second]
+    mark, order = {"STOPPED": "\\yes", "FAILED": "\\no"}, [*first, *second, *third]
     rows = [f"{tex(name)} & {mark[before[name]]} & {mark[now[name]]}\\\\" for name in order]
     half = (len(rows) + 1) // 2
     counts = {"AttacksTotal": len(rows), "AttacksWorked": sum(result == "FAILED" for result in before.values()),
-              "SecondWorked": sum(result == "FAILED" for result in second.values()), "AttacksNow": sum(result == "STOPPED" for result in now.values())}
+              "SecondWorked": sum(result == "FAILED" for result in second.values()),
+              "ThirdWorked": sum(result == "FAILED" for result in third.values()), "AttacksNow": sum(result == "STOPPED" for result in now.values())}
     return [f"\\newcommand{{\\{name}}}{{{value}}}" for name, value in counts.items()] + [
         "\\newcommand{\\AttacksLeft}{" + "\n".join(rows[:half]) + "}", "\\newcommand{\\AttacksRight}{" + "\n".join(rows[half:]) + "}"]
 

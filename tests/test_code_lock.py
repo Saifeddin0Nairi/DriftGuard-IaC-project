@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from driftguard.hcl import Reader, plain, read_blocks
+from driftguard.hcl import Reader, plain, read_blocks, unreadable
 from driftguard.local_only import check_code, check_plan
 from driftguard.settings import ROOT, DriftGuardError, ScanError
 from driftguard.terraform import Terraform
@@ -31,20 +31,72 @@ def test_what_cannot_be_read_is_an_error(tmp_path, text):
         read_blocks(tmp_path)
 
 
-def test_a_link_to_another_folder_is_refused(tmp_path):
-    """Checkov and rglob() do not follow it. Terraform does."""
-    code, other = tmp_path / "code", tmp_path / "other"
-    for folder in (code, other):
-        folder.mkdir()
+def link(place, target):
+    place.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         import _winapi
-        _winapi.CreateJunction(str(other), str(code / "net"))
+        _winapi.CreateJunction(str(target), str(place))
     else:
-        (code / "net").symlink_to(other)
-    assert read_blocks(code) == []  # nothing is hidden behind it
+        place.symlink_to(target)
+
+
+def test_a_link_to_another_folder_is_refused(tmp_path):
+    """On Linux nobody would look for a secret behind it. Only the providers, which Terraform links itself, are accepted."""
+    code, other = tmp_path / "code", tmp_path / "other"
+    other.mkdir()
+    link(code / ".terraform" / "providers" / "aws", other)
+    assert read_blocks(code) == []
     (other / "main.tf").write_text('provider "aws" {}\n')
+    with pytest.raises(ScanError, match="aws is a link to another folder"):
+        read_blocks(code)
+    (other / "main.tf").unlink()
+    link(code / "net", other)
     with pytest.raises(ScanError, match="net is a link to another folder"):
         read_blocks(code)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows asks for a special right to make a symbolic link")
+def test_a_link_that_stays_in_the_folder_is_accepted(tmp_path):
+    (tmp_path / "net").mkdir()
+    (tmp_path / "net" / "main.tf").write_text('resource "aws_vpc" "v" {}\n')
+    link(tmp_path / "same", tmp_path / "net")
+    assert len(read_blocks(tmp_path)) == 1
+
+
+MODULES = [{"Key": "", "Source": "", "Dir": "."}, {"Key": "a", "Source": "./net", "Dir": "net"}, {"Key": "a.b", "Source": "../shared", "Dir": "shared"}]
+
+
+@pytest.mark.parametrize("wrong", [
+    [{**MODULES[1], "Dir": ".terraform/modules/a"}], [{**MODULES[1], "Dir": "../a"}], [{**MODULES[1], "dir": "../a"}], [MODULES[2]], [{"Key": "a"}], "x"])
+def test_the_list_of_modules_may_not_be_changed(tmp_path, wrong):
+    """Terraform finds the modules with this list, so a changed one would send it to code that nobody checked."""
+    place = tmp_path / ".Terraform" / "modules" / "Modules.json"  # for Windows, this is the same name
+    place.parent.mkdir(parents=True)
+    place.write_text(json.dumps({"Modules": MODULES}))
+    assert read_blocks(tmp_path) == []
+    place.write_text(json.dumps({"Modules": wrong}))
+    with pytest.raises(ScanError, match="modules.json in the folder .terraform is wrong"):
+        read_blocks(tmp_path)
+
+
+def test_a_folder_that_cannot_be_opened_is_an_error(tmp_path):
+    """os.walk() calls this function. Without it, the folder is skipped and the scan says "passed"."""
+    with pytest.raises(ScanError, match="cannot read the folder secret"):
+        list(os.walk(tmp_path / "secret", onerror=unreadable))
+
+
+def test_a_provider_program_in_the_code_is_refused(tmp_path):
+    """"terraform init" installs it instead of the real one. The hash in the lock file can be changed in the same commit."""
+    (tmp_path / "prod" / "terraform.d" / "plugins").mkdir(parents=True)
+    with pytest.raises(ScanError, match="terraform.d can contain a provider"):
+        check_code(tmp_path)
+
+
+def test_code_in_the_working_folder_of_terraform_is_refused(tmp_path):
+    (tmp_path / ".terraform" / "net").mkdir(parents=True)
+    (tmp_path / ".terraform" / "net" / "main.tf").write_text('provider "aws" {\n  profile = "company"\n}\n')
+    with pytest.raises(ScanError, match="main.tf is in the folder .terraform"):
+        check_code(tmp_path)
 
 
 def test_only_simple_texts_are_plain():

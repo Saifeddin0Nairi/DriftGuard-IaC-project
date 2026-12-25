@@ -1,6 +1,6 @@
 name: Drift story
 
-# After deployment: the whole story, with a new AWS emulator inside the job. Then the 50 attacks.
+# After deployment: the whole story, with a new AWS emulator inside the job. Then the 55 attacks.
 # No cloud account, no secret. A small stand-in answers instead of n8n.
 on:
   pull_request:

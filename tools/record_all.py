@@ -42,9 +42,11 @@ GROUPS = {
          "python tools/ansible_test.py"),
     ]),
     "attacks": ("in order", [
-        ("07_gate_attacks_after", 1, "After two reviews: 50 attacks, and every one is stopped", 0, "python tools/gate_attacks.py"),
+        ("07_gate_attacks_after", 1, "After two reviews and a last look: 55 attacks, and every one is stopped", 0, "python tools/gate_attacks.py"),
         ("37_second_review_before", 7, "Before the second review: its 24 new attacks on the version of commit f0f0a68. 23 of them worked "
          "(useful failure)", 1, "python tools/gate_attacks.py --round 2 --version f0f0a68"),
+        ("40_last_look_before", 7, "Before the last look: its 5 new attacks on the version of commit 3b33e0c. All of them worked (useful failure)", 1,
+         "python tools/gate_attacks.py --round 3 --version 3b33e0c"),
     ]),
     "detector": ("in order", [
         prepare("python tools/reset_lab.py"),

@@ -156,7 +156,7 @@ def test_no_configuration_from_outside_can_change_the_scan(tmp_path, monkeypatch
     assert seen["home"] == [] and seen["env"]["USERPROFILE"] == seen["env"]["HOME"]
     assert seen["cwd"] == tmp_path  # same drive as the code: on Windows, Checkov cannot work across two drives
     assert seen["env"]["PYTHONSAFEPATH"] == "1"  # and Python may not load anything from there
-    assert not any(name.startswith("CKV_") for name in seen["env"])
+    assert {name for name in seen["env"] if name.startswith("CKV_")} == {"CKV_IGNORE_HIDDEN_DIRECTORIES", "CKV_IGNORED_DIRECTORIES"}  # ours
 
 
 def test_checkov_never_loads_code_from_the_scanned_folder():

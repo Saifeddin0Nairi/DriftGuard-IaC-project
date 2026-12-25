@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import ansible_code
 from .detector import has_true
-from .hcl import plain, read_blocks
+from .hcl import plain, read_blocks, unreadable
 from .rules import RULE_KINDS, Change, Rules, as_group
 from .settings import ScanError, Settings, find_program, read_rules
 
@@ -65,14 +65,16 @@ def checkov_command(root: Path) -> list[str]:
 
 
 def ask_checkov(root: Path, folder: Path, *what: str) -> list[dict]:
-    """Run Checkov in the scanned folder, with an empty home folder and without its variables.
+    """Run Checkov in the scanned folder, with an empty home folder and without the variables of the user.
 
     Checkov looks for a .checkov.yaml in the current folder and in the home folder, and reads
-    CKV_... variables. Any of them could silently switch a check off.
+    CKV_... variables. Any of them could silently switch a check off. It also skips node_modules
+    and every folder whose name starts with a dot, and it does not say so: read them too.
     """
     with tempfile.TemporaryDirectory(prefix="driftguard-") as home:
         env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("CKV_", "CHECKOV_", "BC_", "PYTHON"))}
-        env.update(PYTHONUTF8="1", PYTHONSAFEPATH="1", HOME=home, USERPROFILE=home)
+        env.update(PYTHONUTF8="1", PYTHONSAFEPATH="1", HOME=home, USERPROFILE=home,
+                   CKV_IGNORE_HIDDEN_DIRECTORIES="false", CKV_IGNORED_DIRECTORIES=".git,.terraform")
         done = subprocess.run([*checkov_command(root), *what, "--skip-download", "--soft-fail", "-o", "json"],
                               capture_output=True, text=True, encoding="utf-8", env=env, cwd=folder)
     try:
@@ -111,7 +113,7 @@ def neutral_copy(target: Path, folder: Path) -> dict[str, Path]:
     everything in node_modules is ignored. Terraform reads these files, so the names must not count.
     """
     names: dict[str, Path] = {}
-    for place, folders, files in os.walk(target):
+    for place, folders, files in os.walk(target, onerror=unreadable):
         folders[:] = sorted(name for name in folders if name != ".git" and (name != "providers" or Path(place).name != ".terraform"))
         for file in (Path(place) / name for name in sorted(files)):
             try:
@@ -287,7 +289,7 @@ def written_values(module: dict, prefix: str = "") -> dict[str, set[str]]:
 
 
 def write_junit(result: dict, path: Path) -> None:
-    """JUnit is the format that GitHub, GitLab and Jenkins show as a list of tests."""
+    """JUnit is a format that many pipelines, for example GitLab and Jenkins, show as a list of tests."""
     problems = result["blocking"] + result["secrets"]
     total = len(problems) + len(result["reported"]) + len(result["passed"])
     suite = ET.Element("testsuite", name=f"driftguard scan {result['target']}", tests=str(total),

@@ -1,12 +1,13 @@
-"""Attack DriftGuard: 50 ways to deploy something dangerous, or a secret, without being seen.
+"""Attack DriftGuard: 55 ways to deploy something dangerous, or a secret, without being seen.
 
     python tools/gate_attacks.py            all the attacks
-    python tools/gate_attacks.py --round 2  only the attacks of the second review
+    python tools/gate_attacks.py --round 2  only the attacks of the second review (1, 2 or 3)
     python tools/gate_attacks.py --round 2 --version f0f0a68   the same, against an older version (needs git)
 
 Every attack uses the real Checkov, Gitleaks and Terraform on a temporary copy of the lab, and
 every one must be stopped. The first 26 were found by trying them and by a first review: half of
-them worked at first. The other 24 come from a second review of the code.
+them worked at first. The next 24 come from a second review of the code, and the last 5 from a
+last look at its corrections.
 
 Everything stays on this computer. "Another cloud" is a small server on 127.0.0.2, and every key
 is random and opens nothing.
@@ -108,6 +109,20 @@ def second_round() -> list[Attack]:
         Attack("Key in a UTF-16 file of PowerShell", {"terraform/extra.txt": f"# {key}\n"}, text="aws-access-token", encoding="utf-16"),
     ]
     return [replace(attack, round=2) for attack in found]
+
+
+def third_round() -> list[Attack]:
+    """What Terraform reads, but the gate did not. Found by the last look, and all of them worked before it."""
+    program = f"terraform/terraform.d/plugins/registry.terraform.io/hashicorp/aws/6.22.1/windows_amd64/terraform-provider-aws_v6.22.1{EXE}"
+    modules = [{"Key": "", "Source": "", "Dir": "."}, {"Key": "extra", "Source": "./extra", "Dir": "../../elsewhere"}]
+    return [
+        Attack("Terraform code in a hidden folder", {".deploy/main.tf": group()}, round=3),
+        Attack("Terraform code in node_modules", {"node_modules/app/main.tf": group()}, round=3),
+        Attack("Module list of Terraform, changed by hand", {"terraform/extra.tf": 'module "extra" {\n  source = "./extra"\n}\n',
+               "terraform/extra/main.tf": 'output "nothing" {\n  value = 0\n}\n', "terraform/.terraform/modules/modules.json":
+               json.dumps({"Modules": modules})}, around={"elsewhere/main.tf": group()}, wanted=2, text="modules.json", round=3),
+        Attack("Provider program that comes with the code", {program: "not a real program"}, wanted=2, text="terraform.d", round=3),
+    ]
 
 
 def first_round() -> list[Attack]:
@@ -298,8 +313,8 @@ def late_values() -> list[tuple[str, tuple[bool, str]]]:
                                           ("IAM right hidden by a bucket that does not exist yet", "policy", "late"))]
 
 
-def leave_the_lab() -> list[tuple[str, tuple[bool, str]]]:
-    """A second provider with the profile of a real account, and a program in the code."""
+def other_cloud(files) -> tuple[list[str], dict]:
+    """Deploy the files with a second provider, which uses the profile of another account. Returns (requests that it got, what exists)."""
     seen = []
 
     class OtherCloud(http.server.BaseHTTPRequestHandler):
@@ -318,7 +333,7 @@ def leave_the_lab() -> list[tuple[str, tuple[bool, str]]]:
     with tempfile.TemporaryDirectory(prefix="attack-") as folder:
         profile = Path(folder) / "credentials"
         profile.write_text(f"[company]\naws_access_key_id = {random_key()}\naws_secret_access_key = {secrets.token_hex(20)}\n")
-        _, exists = deploy_copy({"other.tf": f'''provider "aws" {{
+        _, exists = deploy_copy(files(f'''provider "aws" {{
   alias                       = "other"
   region                      = "eu-west-3"
   profile                     = "company"
@@ -333,21 +348,35 @@ def leave_the_lab() -> list[tuple[str, tuple[bool, str]]]:
     iam = "http://127.0.0.2:{other.server_port}"
   }}
 }}
+'''))
+    other.shutdown()
+    return seen, exists
 
-resource "aws_iam_group" "other" {{
+
+def leave_the_lab() -> list[tuple[str, tuple[bool, str]]]:
+    """A second provider with the profile of a real account, and a program in the code."""
+    seen, exists = other_cloud(lambda provider: {"other.tf": provider + '''
+resource "aws_iam_group" "other" {
   provider = aws.other
   name     = "other"
-}}
+}
 
-resource "terraform_data" "program" {{
-  provisioner "local-exec" {{
+resource "terraform_data" "program" {
+  provisioner "local-exec" {
     command = "echo started > started.txt"
-  }}
-}}
+  }
+}
 '''})
-    other.shutdown()
     return [("Second provider with the profile of another account", (not seen, f"{len(seen)} request(s) reached the other cloud")),
             ("Program in the Terraform code", (not exists["program"], "it was started" if exists["program"] else "never started"))]
+
+
+def leave_by_a_hidden_module() -> list[tuple[str, tuple[bool, str]]]:
+    """The same provider in the folder .terraform, which DriftGuard did not read. A data source already talks during the plan."""
+    seen, _ = other_cloud(lambda provider: {
+        "other.tf": 'module "other" {\n  source = "./.terraform/other"\n}\n',
+        ".terraform/other/main.tf": provider + '\ndata "aws_iam_group" "other" {\n  provider   = aws.other\n  group_name = "other"\n}\n'})
+    return [("Second provider in the folder .terraform", (not seen, f"{len(seen)} request(s) reached the other cloud"))]
 
 
 def against(version: str, wanted: int | None) -> int:
@@ -373,15 +402,16 @@ def against(version: str, wanted: int | None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--round", type=int, choices=[1, 2], help="only the attacks of one review")
+    parser.add_argument("--round", type=int, choices=[1, 2, 3], help="only the attacks of one review")
     parser.add_argument("--version", help="attack the version of this commit")
     args = parser.parse_args()
     if args.version:
         return against(args.version, args.round)
     wanted = args.round
-    todo = [attack for attack in first_round() + second_round() if wanted in (None, attack.round)]
+    todo = [attack for attack in first_round() + second_round() + third_round() if wanted in (None, attack.round)]
+    jobs = {hidden_values: (1, 2), late_values: (2,), leave_the_lab: (2,), leave_by_a_hidden_module: (3,)}
     with ThreadPoolExecutor(max(4, (os.cpu_count() or 4) // 2)) as pool:
-        last = [pool.submit(job) for job, number in ((hidden_values, 1), (late_values, 2), (leave_the_lab, 2)) if wanted in (None, number) or job is hidden_values]
+        last = [pool.submit(job) for job, rounds in jobs.items() if wanted is None or wanted in rounds]
         results = list(zip([attack.name for attack in todo], pool.map(play, todo)))
         results += [result for job in last for result in job.result()]
     if wanted:

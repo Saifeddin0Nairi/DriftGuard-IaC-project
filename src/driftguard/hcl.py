@@ -5,6 +5,7 @@ the providers. The reader calculates nothing and never guesses: what it cannot r
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -121,22 +122,50 @@ class Reader:
         return self.text[start:self.at]
 
 
-def refuse_links(folder: Path) -> None:
-    """The scanners do not follow a link to another folder, but Terraform does. Its code would not be read."""
-    for place, names, _ in os.walk(folder):
-        for name in names:
-            link = Path(place) / name
-            if (link.is_symlink() or link.is_junction()) and any(next(link.resolve().rglob(end), None) for end in ("*.tf", "*.yml", "*.yaml")):
-                raise ScanError(f"{name} is a link to another folder with code. DriftGuard cannot read it. Copy the code in the project.")
+def unreadable(error: OSError) -> None:
+    """For os.walk(): without this function, it skips a folder that it cannot open, and says nothing."""
+    raise ScanError(f"DriftGuard cannot read the folder {Path(error.filename).name} ({type(error).__name__})") from error
+
+
+def refuse_unread(folder: Path) -> None:
+    """Code that Terraform can use, but that the gate would not read. The answer must not be "passed"."""
+    top = folder.resolve()
+    for place, names, files in os.walk(folder, onerror=unreadable):
+        here = Path(place)
+        # Nobody reviews the working folder of Terraform. For Windows, .Terraform is the same name.
+        own = ".terraform" in str(here.relative_to(folder)).lower().split(os.sep)
+        for link in (here / name for name in names):
+            # A symbolic link that stays in the folder is fine: its files are read at their real place.
+            leaves = link.is_junction() or link.is_symlink() and not link.resolve().is_relative_to(top)
+            if leaves and not (own and next(link.rglob("*.tf"), None) is None):  # Terraform links its providers itself
+                raise ScanError(f"{link.name} is a link to another folder, and nobody checks what is in it. Copy the files in the project.")
+        if "terraform.d" in map(str.lower, names):
+            raise ScanError("The folder terraform.d can contain a provider, a program that Terraform starts. Delete that folder.")
+        if own and (code := [name for name in files if name.endswith(".tf")]):
+            raise ScanError(f"{code[0]} is in the folder .terraform. Terraform can use it, but nobody checks it.\nDelete that folder: \"terraform init\" makes it again.")
+        for name in files:
+            if own and name.lower() == "modules.json":
+                refuse_moved_modules(here / name)
+
+
+def refuse_moved_modules(file: Path) -> None:
+    """In this list, "terraform init" writes the folder of each module. A changed list sends Terraform to other code."""
+    try:
+        modules = {item["Key"]: item for item in json.loads(file.read_text("utf-8"))["Modules"]}
+        for key, item in modules.items():
+            parent = key.rpartition(".")[0]
+            wanted = os.path.join(modules[parent]["Dir"] if parent else ".", item["Source"])
+            if set(item) - {"Key", "Source", "Version", "Dir"} or os.path.normpath(item["Dir"]) != os.path.normpath(wanted):
+                raise ValueError(f"the module \"{key}\" is not in the folder that the code names")
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ScanError(f"modules.json in the folder .terraform is wrong: {error}.\nDelete that folder: \"terraform init\" makes it again.") from error
 
 
 def read_blocks(folder: Path) -> list[tuple[Path, Block]]:
     """Every block at the top of every .tf file, also in the folders inside."""
-    refuse_links(folder)
+    refuse_unread(folder)
     found = []
     for file in sorted(folder.rglob("*.tf")):
-        if ".terraform" in file.parts:
-            continue
         try:
             arguments, blocks = Reader(file.read_text("utf-8-sig")).body(inside=False)
             if arguments:

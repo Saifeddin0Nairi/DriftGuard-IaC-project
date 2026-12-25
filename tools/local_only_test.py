@@ -22,11 +22,14 @@ def run(*command: str, **more) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-LEAVE = {  # code that tries to leave the lab by itself
-    "a second provider with a real profile": 'provider "aws" {\n  alias   = "real"\n  profile = "default"\n}\n',
-    "a program that starts at the deployment": 'resource "terraform_data" "x" {\n  provisioner "local-exec" {\n    command = "aws s3 ls"\n  }\n}\n',
-    "a state in another cloud": 'terraform {\n  backend "s3" {}\n}\n',
-    "a module from the internet": 'module "x" {\n  source = "terraform-aws-modules/vpc/aws"\n}\n',
+PROVIDER = 'provider "aws" {\n  alias   = "real"\n  profile = "default"\n}\n'
+LEAVE = {  # code that tries to leave the lab by itself: (file, text, what the answer must say)
+    "a second provider with a real profile": ("extra.tf", PROVIDER, "REFUSED"),
+    "the same one, in the folder .terraform": (".terraform/extra/main.tf", PROVIDER, "nobody checks it"),
+    "a program that starts at the deployment": ("extra.tf", 'resource "terraform_data" "x" {\n  provisioner "local-exec" {\n    command = "aws s3 ls"\n  }\n}\n', "REFUSED"),
+    "a provider program that comes with the code": ("terraform.d/plugins/provider.exe", "not a real program", "a program that Terraform starts"),
+    "a state in another cloud": ("extra.tf", 'terraform {\n  backend "s3" {}\n}\n', "REFUSED"),
+    "a module from the internet": ("extra.tf", 'module "x" {\n  source = "terraform-aws-modules/vpc/aws"\n}\n', "REFUSED"),
 }
 
 
@@ -81,11 +84,12 @@ def main() -> int:
           f"{f'STOPPED on this computer after {time.perf_counter() - clock:.0f} s, nothing left it' if stopped else 'NOT stopped'}")
 
     print("\n5. Code that tries to leave the lab by itself")
-    for name, text in LEAVE.items():
+    for name, (file, text, wanted) in LEAVE.items():
         folder = settings.data / "tmp" / "leave"
         shutil.rmtree(folder, ignore_errors=True)
         shutil.copytree(settings.code, folder)
-        (folder / "extra.tf").write_text(text, "utf-8")
+        (folder / file).parent.mkdir(parents=True, exist_ok=True)
+        (folder / file).write_text(text, "utf-8")
 
         class Copy(Settings):
             code = property(lambda self: folder)
@@ -95,10 +99,10 @@ def main() -> int:
             terraform.plan("normal")
             refused = False
         except DriftGuardError as error:
-            refused = "REFUSED" in str(error) and not started
+            refused = wanted in str(error) and not started
         shutil.rmtree(folder)
         good &= refused
-        print(f"   {name:<42}{'REFUSED before Terraform started' if refused else 'NOT refused'}")
+        print(f"   {name:<46}{'REFUSED before Terraform started' if refused else 'NOT refused'}")
     print(f"\n{'PASSED: real AWS addresses are refused, and all the traffic stays on this computer' if good else 'FAILED'}")
     return 0 if good else 1
 
