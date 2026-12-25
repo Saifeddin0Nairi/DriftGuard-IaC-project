@@ -1,0 +1,11 @@
+# evidence: 19_lab_not_running
+# phase: 2
+# proves: Fourth possible answer: the emulator restarted. One clear message, not twenty alerts
+# command: driftguard detect
+# started: 2026-12-25T03:35:04+01:00
+# seconds: 3.5
+# exit code: 4
+# expected: 4
+# ------------------------------------------------------------
+RESULT: LAB NOT RUNNING    (2.6 s)
+    The emulator restarted and is empty. Deploy again with: driftguard deploy

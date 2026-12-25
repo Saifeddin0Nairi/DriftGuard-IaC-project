@@ -1,0 +1,26 @@
+# Names used by DriftGuard, found in generated/csv/fields.csv of github.com/elastic/ecs, tag v9.6.0
+@timestamp
+cloud.provider
+cloud.region
+ecs.version
+event.action
+event.category
+event.dataset
+event.duration
+event.id
+event.kind
+event.module
+event.outcome
+event.reason
+event.severity
+event.type
+log.level
+message
+observer.product
+observer.version
+rule.id
+rule.name
+rule.ruleset
+threat.framework
+threat.technique.id
+user.name

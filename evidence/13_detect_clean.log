@@ -1,0 +1,10 @@
+# evidence: 13_detect_clean
+# phase: 2
+# proves: First possible answer: clean (exit code 0)
+# command: driftguard detect
+# started: 2026-12-25T03:32:18+01:00
+# seconds: 11.3
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+RESULT: CLEAN    (10.3 s)

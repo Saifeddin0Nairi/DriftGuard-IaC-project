@@ -1,0 +1,155 @@
+# Severity rules for manual changes.
+# DriftGuard reads them from top to bottom and stops at the first rule that matches,
+# like a firewall. So the most serious rules come first.
+#
+#   types       Terraform resource types ("*" = any)
+#   attributes  what changed in the resource ("*" = any)
+#   test        a function of src/driftguard/rules.py (default: any change matches)
+#   technique   MITRE ATT&CK technique, for the SOC
+
+rules:
+  # ------------------------------------------------------------------ critical
+  - id: DG-NET-01
+    title: Administration port open to the internet
+    severity: critical
+    types: [aws_security_group]
+    attributes: [ingress]
+    test: opens_to_internet
+    ports: [22, 3389]
+    technique: T1686.001
+    reason: Anyone on the internet can try to log in. Robots look for open SSH ports all day.
+
+  - id: DG-S3-01
+    title: Public access protection removed from a bucket
+    severity: critical
+    types: [aws_s3_bucket_public_access_block]
+    attributes: ["*"]
+    technique: T1530
+    reason: This protection is the last barrier. Without it, one wrong policy publishes every file.
+
+  - id: DG-S3-02
+    title: Bucket open to anyone
+    severity: critical
+    types: [aws_s3_bucket, aws_s3_bucket_policy]
+    attributes: [policy]
+    test: allows_anyone
+    technique: T1530
+    reason: Anyone on the internet can use the files of this bucket, without an account.
+
+  - id: DG-S3-03
+    title: Bucket open to anyone through an access list
+    severity: critical
+    types: [aws_s3_bucket]
+    attributes: [grant, acl]
+    test: public_grant
+    technique: T1530
+    reason: An old-style access list gives the bucket to everybody.
+
+  - id: DG-IAM-01
+    title: Role with administrator rights
+    severity: critical
+    types: [aws_iam_role, aws_iam_role_policy]
+    attributes: [policy, inline_policy]
+    test: allows_everything
+    technique: T1098.003
+    reason: The role can do everything in the account. One stolen machine becomes a stolen account.
+
+  - id: DG-IAM-02
+    title: Administrator policy attached to a role
+    severity: critical
+    types: [aws_iam_role, aws_iam_role_policy_attachments_exclusive]
+    attributes: [policy_arns, managed_policy_arns]
+    test: attaches_admin_policy
+    technique: T1098.003
+    reason: The role received administrator rights. This is a common way to keep access after an attack.
+
+  - id: DG-IAM-03
+    title: Role that anyone can use
+    severity: critical
+    types: [aws_iam_role]
+    attributes: [assume_role_policy]
+    test: allows_anyone
+    technique: T1098.003
+    reason: Any AWS account can take this role and its rights.
+
+  # ------------------------------------------------------------------ high
+  - id: DG-NET-02
+    title: Port open to the internet
+    severity: high
+    types: [aws_security_group]
+    attributes: [ingress]
+    test: opens_to_internet
+    technique: T1686.001
+    reason: A service that was private is now visible from the whole internet.
+
+  - id: DG-IAM-04
+    title: Rights of a role changed
+    severity: high
+    types: [aws_iam_role, aws_iam_role_policy, aws_iam_role_policies_exclusive, aws_iam_role_policy_attachments_exclusive]
+    attributes: [policy, inline_policy, policy_names, policy_arns, managed_policy_arns, assume_role_policy]
+    technique: T1098.003
+    reason: Nobody reviewed the new rights. They can be larger than the application needs.
+
+  - id: DG-S3-04
+    title: Encryption of a bucket changed
+    severity: high
+    types: [aws_s3_bucket_server_side_encryption_configuration]
+    attributes: ["*"]
+    reason: New files may be stored without the encryption that the company chose.
+
+  - id: DG-S3-05
+    title: Policy of a bucket changed
+    severity: high
+    types: [aws_s3_bucket, aws_s3_bucket_policy]
+    attributes: [policy]
+    technique: T1530
+    reason: The rules that decide who can use the files are not the reviewed ones.
+
+  - id: DG-ANY-01
+    title: Resource deleted by hand
+    severity: high
+    types: ["*"]
+    attributes: ["*"]
+    test: deleted
+    technique: T1485
+    reason: Something that the code needs does not exist any more.
+
+  - id: DG-NEW-01
+    title: Resource created outside the code
+    severity: high
+    types: ["*"]
+    attributes: ["*"]
+    test: unmanaged
+    reason: Nobody reviewed it, no scan checked it, and Terraform cannot see it.
+
+  # ------------------------------------------------------------------ medium and low
+  - id: DG-NET-03
+    title: Network rule changed
+    severity: medium
+    types: [aws_security_group]
+    attributes: [ingress, egress]
+    technique: T1686.001
+    reason: The firewall rules are not the reviewed ones.
+
+  - id: DG-ANY-03
+    title: Only labels changed
+    severity: low
+    types: ["*"]
+    attributes: [tags, tags_all]
+    reason: No direct risk, but cost and owner reports use these labels.
+
+  - id: DG-ANY-02
+    title: Setting changed by hand
+    severity: medium
+    types: ["*"]
+    attributes: ["*"]
+    reason: The real setting is not the one written in the code.
+
+# One manual change can be visible in two resources. The second one is only an echo.
+# DriftGuard drops the echo, except when it shows something more serious.
+echoes:
+  aws_s3_bucket.policy: [aws_s3_bucket_policy]
+  aws_s3_bucket.versioning: [aws_s3_bucket_versioning]
+  aws_s3_bucket.server_side_encryption_configuration: [aws_s3_bucket_server_side_encryption_configuration]
+  aws_iam_role.inline_policy: [aws_iam_role_policy, aws_iam_role_policies_exclusive]
+  aws_iam_role.managed_policy_arns: [aws_iam_role_policy_attachments_exclusive]

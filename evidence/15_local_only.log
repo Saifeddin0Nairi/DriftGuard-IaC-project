@@ -1,0 +1,21 @@
+# evidence: 15_local_only
+# phase: 2
+# proves: Real AWS addresses are refused and all the traffic stays on this computer
+# command: python tools/local_only_test.py
+# started: 2026-12-25T03:34:05+01:00
+# seconds: 15.7
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+1. DriftGuard with the address https://ec2.eu-west-3.amazonaws.com
+   driftguard deploy       exit 1  REFUSED, nothing was done
+   driftguard detect       exit 1  REFUSED, nothing was done
+   driftguard lab destroy  exit 1  REFUSED, nothing was done
+
+2. Plain terraform, without DriftGuard, with the same address
+   terraform plan          exit 1  REFUSED by the rule in variables.tf
+
+3. Every host that Terraform contacts during a normal check
+     38 requests to http://127.0.0.1:5000
+
+PASSED: real AWS addresses are refused, and all the traffic stays on this computer

@@ -1,0 +1,19 @@
+# evidence: 17_detect_open_ssh
+# phase: 2
+# proves: Third possible answer: drift. Open SSH is critical (exit code 2)
+# command: driftguard detect --no-alert
+# started: 2026-12-25T03:34:27+01:00
+# seconds: 14.0
+# exit code: 2
+# expected: 2
+# ------------------------------------------------------------
+RESULT: DRIFT    (13.2 s)
+
+CRITICAL  aws_security_group.admin
+  rule    DG-NET-01  Administration port open to the internet
+  change  added tcp 22 from 0.0.0.0/0
+  why     Anyone on the internet can try to log in. Robots look for open SSH ports all day.
+  repair  Terraform can restore the code version
+
+New incident INC-0001, status: waiting for approval
+  Next step for a human: driftguard approve INC-0001
