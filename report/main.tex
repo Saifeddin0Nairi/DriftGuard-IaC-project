@@ -18,6 +18,7 @@
 \usepackage{listings,tikz,pgfplots,needspace,etoolbox,adjustbox}
 \usepackage[hidelinks,pdftitle={DriftGuard},pdfauthor={Saif Eddin Nairi}]{hyperref}
 \usepackage{xurl}
+\urlstyle{same}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \pgfplotsset{compat=1.17}
 
@@ -38,8 +39,12 @@
 \titleformat{\subsection}{\head\bfseries\large\color{violetdark}}{\thesubsection}{0.6em}{}
 \titlespacing*{\section}{0pt}{20pt}{8pt}
 \titlespacing*{\subsection}{0pt}{11pt}{3pt}
-\preto\section{\needspace{13\baselineskip}}
-\preto\subsection{\needspace{6\baselineskip}}
+% Start a heading on a new page only when the space under it is too small, and never split two headings
+\makeatletter
+\preto\section{\Needspace*{13\baselineskip}}
+\preto\subsection{\if@nobreak\else\Needspace*{6\baselineskip}\fi}
+\setlength{\@fptop}{0pt}\setlength{\@fpsep}{14pt}
+\makeatother
 \setlength{\parindent}{0pt}
 \setlength{\textfloatsep}{12pt plus 2pt minus 3pt}
 \setlength{\intextsep}{10pt plus 2pt minus 2pt}
@@ -67,7 +72,9 @@
 % Evidence image, by the name of its file
 \newcommand{\evidence}[2][\linewidth]{\includegraphics[width=#1]{#2.png}}
 % The picture of the n8n editor has a wide empty border: show the middle only
-\newcommand{\canvas}[1]{\adjincludegraphics[width=0.84\linewidth,trim={.085\width} {.045\height} {.085\width} {.07\height},clip]{#1.png}}
+\newcommand{\canvas}[1]{\adjincludegraphics[width=\linewidth,trim={.092\width} {.045\height} {.092\width} {.08\height},clip]{#1.png}}
+% The report shows the upper part of the dashboard; the evidence file has the whole page
+\newcommand{\toppart}[1]{\adjincludegraphics[width=0.84\linewidth,trim=0 {.47\height} 0 0,clip]{#1.png}}
 \newcommand{\code}[1]{\texttt{#1}}
 \lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{violetlight},frame=single,rulecolor=\color{violetmid},
   framesep=6pt,xleftmargin=8pt,xrightmargin=8pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false}
@@ -121,7 +128,6 @@ No real cloud account was used.}
 \makeatletter\begingroup\small\setlength{\parskip}{0pt}\linespread{0.98}\selectfont
 \titlecontents{section}[0pt]{\addvspace{5pt}\head\bfseries\color{violetdark}}{\contentslabel[\thecontentslabel]{0pt}\hspace*{1.6em}}{}{\hfill\contentspage}
 \titlecontents{subsection}[1.6em]{\head\color{ink}\addvspace{1pt}}{\makebox[2.4em][l]{\thecontentslabel}}{}{\titlerule*[6pt]{.}\contentspage}
-\contentsmargin{0pt}
 \@starttoc{toc}
 \endgroup\makeatother
 \clearpage
@@ -282,7 +288,7 @@ Figure~\ref{fig:architecture} shows two parts that share the same code and the s
 
 Figure~\ref{fig:before} shows the way of the code from the developer to the cloud.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
 \begin{tikzpicture}
   \node[human] (dev) at (0,0) {Developer};
@@ -381,7 +387,7 @@ The rules of a security group are written inside the group. The documentation of
 
 The policy is a short YAML file. Each blocking check has a reason in plain words, because a developer accepts a refusal more easily when the reason is clear. Figure~\ref{fig:unsafe} shows the answer for the unsafe example.
 
-\needspace{6\baselineskip}
+\Needspace*{6\baselineskip}
 \begin{lstlisting}
 blocking:
   - id: CKV_AWS_24
@@ -497,8 +503,8 @@ The secret of the webhook can stay in Vault. DriftGuard receives a token that is
 Every check, alert, refusal and repair is saved with the field names of the Elastic Common Schema. The dashboard of Figure~\ref{fig:dashboard} is made from this file. Kibana reads the same file without any translation (evidence 32).
 
 \begin{figure}[!htb]
-\centering\evidence[0.8\linewidth]{31_dashboard}
-\caption{Evidence 31. The dashboard after the tests: checks, alerts by rule and incidents}\label{fig:dashboard}
+\centering\toppart{31_dashboard}
+\caption{Evidence 31. Upper part of the dashboard after the tests: checks and alerts by rule}\label{fig:dashboard}
 \end{figure}
 
 \subsection{Three locks against a real account}
@@ -552,6 +558,8 @@ All & Steps of the GitHub workflows, on Ubuntu & Passed in a local container & 3
 
 The central test plays the example of the introduction. The code is safe and deployed. Then somebody opens SSH to the whole internet by hand. The next check finds it (Figure~\ref{fig:alert}). After the approval, Terraform restores the safe rule (Figure~\ref{fig:repair}), and the following check is clean (Figure~\ref{fig:clean}).
 
+In the automatic test, a script plays the two people of the story: the one who opens SSH and the one who approves. The state of the port is also read directly in the cloud, so the test does not only trust the words of DriftGuard.
+
 \begin{figure}[!htb]
 \centering\evidence[0.84\linewidth]{20_alert_to_n8n}
 \caption{Evidence 20. The next check finds the open port. n8n asks for an approval with priority P1}\label{fig:alert}
@@ -567,8 +575,6 @@ The central test plays the example of the introduction. The code is safe and dep
 \caption{Evidence 25. The next check is clean again}\label{fig:clean}
 \end{figure}
 
-In the automatic test, a script plays the two people of the story: the one who opens SSH and the one who approves. The state of the port is also read directly in the cloud, so the test does not only trust the words of DriftGuard.
-
 \subsection{Measurements}
 
 Ten times, a dangerous port was opened by hand at a random moment, while DriftGuard checked the lab every \WatchInterval{} seconds. The time stops when n8n has answered. Figure~\ref{fig:chart} shows each run, and Table~\ref{tab:metrics} the summary.
@@ -580,7 +586,7 @@ Ten times, a dangerous port was opened by hand at a random moment, while DriftGu
   xlabel={Run},ylabel={Seconds},xtick={1,...,10},ymajorgrids,grid style={violetmid!60},axis line style={violetmid},
   tick style={draw=none},label style={font=\head\small},tick label style={font=\head\small},
   /pgf/number format/assume math mode=true,
-  nodes near coords,nodes near coords style={font=\head\footnotesize,text=ink}]
+  nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=1]{\pgfplotspointmeta}},nodes near coords style={font=\head\footnotesize,text=ink}]
   \addplot[draw=violet,fill=violet!75] coordinates {\AlertBars};
 \end{axis}
 \end{tikzpicture}
@@ -646,7 +652,6 @@ AWS provider & The version stays at 6.22.1 because of the emulator. & Use the cu
 \end{table}
 
 % ================================================================ 8
-\clearpage
 \section{Impact in a company}
 
 \subsection{Who gains what}

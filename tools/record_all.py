@@ -102,7 +102,7 @@ GROUPS = {
         prepare("driftguard detect"),
         prepare("driftguard dashboard"),
         ("31_dashboard", 6, "The local dashboard, made from the events of these tests", 0,
-         "browser --file data/dashboard.html --size 1280x900 --full"),
+         "browser --file data/dashboard.html --size 960x900 --full"),
         ("30_vault_rotation", 6, "The webhook secret comes from Vault, and it is changed without touching the code", 0,
          "python tools/vault_demo.py"),
         prepare("python tools/siem_demo.py up"),
