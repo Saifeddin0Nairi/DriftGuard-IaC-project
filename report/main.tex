@@ -373,7 +373,7 @@ Stay away from real accounts & Real addresses, one forgotten service & Refused, 
 The failures taught me more than the tests that passed. I kept the evidence of each one.
 
 \vspace{4mm}
-\newcommand{\broke}[6]{\begin{tikzpicture}\node[inner sep=0,text width=170mm] (b) {\begin{minipage}[t]{13mm}\vspace{0pt}{\display\size{30}{30}\color{lilac!80!Violet}#1}\end{minipage}\begin{minipage}[t]{157mm}\vspace{1mm}\RaggedRight{\displaybold\size{12.4}{15}\color{red}#2\par}\vspace{2.5pt}\size{10}{14.2}#3 {\bfseries How I noticed.} #4 {\bfseries What changed.} \dg{#5} \evidence{#6}\par\end{minipage}};\end{tikzpicture}\par\vspace{8pt}}
+\newcommand{\broke}[6]{\begin{tikzpicture}\node[inner sep=0,text width=170mm,text=ink] (b) {\begin{minipage}[t]{13mm}\vspace{0pt}{\display\size{30}{30}\color{lilac!80!Violet}#1}\end{minipage}\begin{minipage}[t]{157mm}\vspace{1mm}\RaggedRight{\displaybold\size{12.4}{15}\color{red}#2\par}\vspace{2.5pt}\size{10}{14.2}#3 {\bfseries How I noticed.} #4 {\bfseries What changed.} \dg{#5} \evidence{#6}\par\end{minipage}};\end{tikzpicture}\par\vspace{8pt}}
 \broke{1}{My gate let thirteen attacks pass}{It trusted files that an attacker can write.}{I attacked it with the real tools, and an independent review read the code.}{The gate ignores or refuses these files, and it also scans the final plan.}{06, 07}
 \broke{2}{My lab knocked on the door of the real AWS}{A new version of the AWS provider reads the labels of a bucket through another service, whose address cannot be local~\cite{provider}. My first commands sent a few requests, with fake keys, to a real AWS address. Nothing could happen, but it should not be possible.}{I read the list of contacted hosts before the first commit.}{An older provider, a third lock on the network, and a permanent test.}{12}
 \broke{3}{Terraform cried wolf}{Just after a deployment it reported changes that nobody had made.}{I looked for drift in a lab that nobody had touched.}{DriftGuard stores a baseline once, after it checks that only the expected values differ.}{17}
@@ -449,7 +449,7 @@ A tool does not make a company compliant, but it helps to apply a control and to
 \begin{tabularx}{82mm}[t]{P{8mm}Y}\control{5.17} & {\bfseries Authentication information.} Known forms of secrets stay out of the code.\\\control{5.23} & {\bfseries Use of cloud services.} Settings are written, reviewed and checked.\\\control{5.26} & {\bfseries Response to incidents.} Each manual change becomes an incident with steps.\\\control{8.9} & {\bfseries Configuration management.} The real configuration is compared with the approved one.\\\end{tabularx}\hfill
 \begin{tabularx}{82mm}[t]{P{8mm}Y}\control{8.15} & {\bfseries Logging.} Checks, alerts, approvals and repairs are recorded.\\\control{8.16} & {\bfseries Monitoring activities.} The cloud is checked at a regular interval.\\\control{8.28} & {\bfseries Secure coding.} Unsafe code is blocked before the deployment.\\\control{8.32} & {\bfseries Change management.} A change outside the process is found, and its repair is approved.\\\end{tabularx}\par}
 
-\clearpage\phantomsection\label{skills}
+\clearpage\phantomsection\pdfbookmark[1]{What this project shows}{shows}\label{skills}\gdef\footname{What this project shows}
 \headline{What this project shows}
 Each skill has a proof that you can open. The numbers are files in the folder \code{evidence}.
 
@@ -472,7 +472,7 @@ Each skill has a proof that you can open. The numbers are files in the folder \c
   \size{10.4}{15.4}DriftGuard joins two moments that are often separate. \dg{The code is checked before it becomes real, and reality is checked against the code afterwards.} If I had to keep one idea for a company, I would keep the order of the last steps: say what changed, say why it matters, then \human{ask}.\par\vspace{7pt}{\bfseries Saif Eddin Nairi}\hfill\repository\hspace{6mm}\contact\par};
 \end{tikzpicture}
 
-\vspace{3mm}\chapmark{S}{Sources}{Sources}\gdef\footname{What this project shows}{\displaybold\size{13.5}{16}Sources}\enspace{\footnotesize\color{grey}All pages were opened on 25 December 2026}\par\vspace{2pt}
+\vspace{3mm}\phantomsection\pdfbookmark[1]{Sources}{sources}\label{ch:S}{\displaybold\size{13.5}{16}Sources}\enspace{\footnotesize\color{grey}All pages were opened on 25 December 2026}\par\vspace{2pt}
 \makeatletter\renewenvironment{thebibliography}[1]{\list{\@biblabel{\@arabic\c@enumiv}}{\settowidth\labelwidth{\@biblabel{#1}}\leftmargin\labelwidth\advance\leftmargin\labelsep\usecounter{enumiv}\itemsep1pt\parsep0pt\topsep0pt}\sloppy}{\endlist}\makeatother
 \newcommand{\web}[3]{#1. \textit{#2}. {\color{grey}\url{#3}}}
 {\size{7.5}{9.6}\RaggedRight
