@@ -15,15 +15,13 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import yaml
-
-from .settings import DriftGuardError, Settings
+from .settings import DriftGuardError, Settings, read_rules
 
 LEAKS_FOUND = 3  # our own exit code for Gitleaks, because 1 also means "it crashed"
 
 
 def load_policy(root: Path) -> dict:
-    policy = yaml.safe_load((root / "rules" / "gate.yml").read_text("utf-8"))
+    policy = read_rules(root / "rules" / "gate.yml")
     return {"blocking": {rule["id"]: rule["reason"] for rule in policy["blocking"]},
             "secret_reason": policy["secrets"]["reason"]}
 

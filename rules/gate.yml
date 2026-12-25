@@ -5,13 +5,13 @@
 
 blocking:
   - id: CKV_AWS_24
-    reason: SSH open to the internet. Robots try passwords on port 22 all day.
+    reason: SSH open to the internet. Robots try passwords all day.
   - id: CKV_AWS_25
-    reason: Remote Desktop open to the internet, a common way in for ransomware.
+    reason: Remote Desktop open to the internet, a door for ransomware.
   - id: CKV_AWS_277
     reason: Every port open to the internet. The firewall does nothing.
   - id: CKV2_AWS_6
-    reason: The bucket has no public access block. One mistake can publish every file.
+    reason: No public access block. One mistake can publish every file.
   - id: CKV_AWS_53
     reason: Public access lists are accepted on the bucket.
   - id: CKV_AWS_54
@@ -29,12 +29,12 @@ blocking:
   - id: CKV_AWS_41
     reason: AWS keys are written in the provider block.
   - id: CKV_ANSIBLE_2
-    reason: A file is downloaded without checking the certificate of the server.
+    reason: The certificate of the download server is not checked.
   - id: CKV_ANSIBLE_5
-    reason: A package is installed without checking its signature.
+    reason: The signature of the package is not checked.
   - id: CKV2_ANSIBLE_2
-    reason: A file is downloaded without encryption and can be replaced on the way.
+    reason: Download without encryption. It can be replaced on the way.
 
 # Gitleaks always blocks: a secret in the code must be replaced, not only removed.
 secrets:
-  reason: A secret is written in the code. Remove it and create a new one.
+  reason: Secret in the code. Remove and replace it.

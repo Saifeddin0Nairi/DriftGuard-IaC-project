@@ -6,9 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from .settings import DriftGuardError
+from .settings import DriftGuardError, read_rules
 
 SEVERITIES = ("low", "medium", "high", "critical")  # from the least to the most serious
 INTERNET = ("0.0.0.0/0", "::/0")
@@ -165,7 +163,7 @@ def _leaves(before: Any, after: Any, path: str = "") -> list[str]:
 
 class Rules:
     def __init__(self, path: Path):
-        content = yaml.safe_load(path.read_text("utf-8"))
+        content = read_rules(path)
         self.rules, self.echoes = content["rules"], content.get("echoes", {})
         for rule in self.rules:
             if rule["severity"] not in SEVERITIES or rule.get("test", "deleted") not in TESTS:

@@ -1,0 +1,579 @@
+{
+  "name": "DriftGuard - Drift alert",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Receive\nOnly a request with the secret header is accepted.\nWithout it, n8n answers 403.",
+        "width": 440,
+        "height": 560,
+        "color": 4
+      },
+      "id": "04f525ad-8ee9-5297-a616-311a158062c1",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Decide\nThe severity gives the priority and the answer.",
+        "width": 620,
+        "height": 800,
+        "color": 5
+      },
+      "id": "d2d7d869-6c1a-5be7-8080-c87a426d4bc0",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Answer\nThe decision and the ticket go back in the same HTTP answer.\nn8n never has to contact the computer of DriftGuard.",
+        "width": 580,
+        "height": 560,
+        "color": 6
+      },
+      "id": "2cb510e4-3cc9-5768-83cc-59f5a2300afa",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "driftguard-alert",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cd1b0738-b7ae-518c-9a41-f300af0c09a7",
+      "name": "Receive the alert",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -20,
+        340
+      ],
+      "webhookId": "90f6760f-a8c4-5bb8-a1d6-f6eda9059513"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fc591a56-598f-50a7-882a-423139dcd1e3",
+              "leftValue": "={{ String($json.body.incident ?? '') }}",
+              "rightValue": "^INC-[0-9]{4,}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "69d8e361-2c3d-53c3-bec1-f95aa067d698",
+              "leftValue": "={{ ($json.body.findings ?? []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "898c8e86-02f1-5ad7-b009-bfc1b4466366",
+      "name": "Is it a DriftGuard alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f17440d5-0b01-569d-a7ad-9d4d18f5b338",
+                    "leftValue": "={{ String($json.body.severity ?? '') }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "528fc895-12d7-590e-ba89-6356305a0e9e",
+                    "leftValue": "={{ String($json.body.severity ?? '') }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "high"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fbf1b1d7-cdba-5693-940d-4a056fa11b6b",
+                    "leftValue": "={{ String($json.body.severity ?? '') }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "medium"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6fc951e6-3777-5261-9acc-8683503e0cf6",
+                    "leftValue": "={{ String($json.body.severity ?? '') }}",
+                    "rightValue": "low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "low"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unknown"
+        }
+      },
+      "id": "03e3cac4-6ad1-511c-a1de-f687de400b2f",
+      "name": "How serious?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "70ec523e-9dfd-5533-a213-ffc62a1c1012",
+              "name": "decision",
+              "value": "approval_required",
+              "type": "string"
+            },
+            {
+              "id": "30148579-40e8-569b-a471-2c7faed448be",
+              "name": "priority",
+              "value": "P1",
+              "type": "string"
+            },
+            {
+              "id": "8f63cc95-4944-58d0-95ad-67a5e9f9284e",
+              "name": "delay",
+              "value": "Answer within 15 minutes.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1d39a231-c1d4-58ca-954c-73a8aebc2f84",
+      "name": "Critical: approve now",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "70ec523e-9dfd-5533-a213-ffc62a1c1012",
+              "name": "decision",
+              "value": "approval_required",
+              "type": "string"
+            },
+            {
+              "id": "44187817-a6f4-5556-be54-04acffbf4013",
+              "name": "priority",
+              "value": "P2",
+              "type": "string"
+            },
+            {
+              "id": "ba2a379f-e039-5894-b6a7-12e8e8ee3e04",
+              "name": "delay",
+              "value": "Answer within 4 hours.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0ddf9ea7-e195-52d4-9315-9f23aeb7b0f4",
+      "name": "High: approve today",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "303433f8-d754-510b-9162-75288204eef1",
+              "name": "decision",
+              "value": "ticket_only",
+              "type": "string"
+            },
+            {
+              "id": "3ffca170-82f1-5a4e-b3d9-71a2b02b6ab8",
+              "name": "priority",
+              "value": "P3",
+              "type": "string"
+            },
+            {
+              "id": "029d199c-11f4-5c0b-a79d-f219e4441020",
+              "name": "delay",
+              "value": "Look at it during the working day.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ba15f307-e5a5-590c-802b-6d498f32fdcd",
+      "name": "Medium: open a ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7b4414d7-fef0-51e8-ad9a-ca0d8667dbf2",
+              "name": "decision",
+              "value": "log_only",
+              "type": "string"
+            },
+            {
+              "id": "f1748305-a5fd-5487-aab9-4e6e0333a9ee",
+              "name": "priority",
+              "value": "P4",
+              "type": "string"
+            },
+            {
+              "id": "3170fa09-bff0-53d9-8ef3-d7c3d95d9087",
+              "name": "delay",
+              "value": "No action is needed today.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "007b7773-d2e2-51fa-afb4-aef6ec757212",
+      "name": "Low: only write it down",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "40723920-94e5-548a-be9e-5a1aa35ba162",
+              "name": "engine",
+              "value": "n8n",
+              "type": "string"
+            },
+            {
+              "id": "e9cf4f22-e0ea-5f14-b541-bfdefd281e35",
+              "name": "ticket",
+              "value": "=N8N-{{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "49eb7d23-ecea-5ef6-9bbd-1a1aa84fea12",
+              "name": "decision",
+              "value": "={{ $json.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "073ba932-590b-5732-b8b2-8c666fd289bc",
+              "name": "priority",
+              "value": "={{ $json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "d52bb350-b97c-5b71-bfe2-7ca66b272740",
+              "name": "text",
+              "value": "={{ $('Receive the alert').item.json.body.incident }}: {{ $('Receive the alert').item.json.body.findings[0].title }}. {{ $('Receive the alert').item.json.body.findings[0].resource }}: {{ $('Receive the alert').item.json.body.findings[0].change }}. {{ $json.delay }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dcfbdf47-cdf4-50da-9ed4-e354e08b5868",
+      "name": "Write the ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "5be543b9-2fb2-5b18-b9d0-b4e262ced483",
+      "name": "Send the decision back",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"message\": \"This is not a DriftGuard alert\"}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "52f2b6dd-ed87-50ba-8130-f7b1805550bf",
+      "name": "Refuse the request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        860
+      ]
+    }
+  ],
+  "connections": {
+    "Receive the alert": {
+      "main": [
+        [
+          {
+            "node": "Is it a DriftGuard alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a DriftGuard alert?": {
+      "main": [
+        [
+          {
+            "node": "How serious?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "How serious?": {
+      "main": [
+        [
+          {
+            "node": "Critical: approve now",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "High: approve today",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Medium: open a ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Low: only write it down",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical: approve now": {
+      "main": [
+        [
+          {
+            "node": "Write the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High: approve today": {
+      "main": [
+        [
+          {
+            "node": "Write the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Medium: open a ticket": {
+      "main": [
+        [
+          {
+            "node": "Write the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Low: only write it down": {
+      "main": [
+        [
+          {
+            "node": "Write the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the ticket": {
+      "main": [
+        [
+          {
+            "node": "Send the decision back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  }
+}

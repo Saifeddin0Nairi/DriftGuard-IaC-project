@@ -19,10 +19,12 @@ def print_scan(result: dict) -> None:
     problems = result["blocking"] + result["secrets"]
     print(f"Scan of {result['target']} with Checkov and Gitleaks, {result['seconds']} s\n")
     if problems:
-        print(f"{'CHECK':<26}WHERE")
-        for item in problems:
-            print(f"{item['check']:<26}{item['file']}:{item['line']}  {item['resource'][:52]}")
-            print(f"{'':<4}why: {item['reason']}")
+        rows = [(item["check"], f"{item['file']}:{item['line']}", item["reason"]) for item in problems]
+        first, second = (max(len(row[column]) for row in rows) + 2 for column in (0, 1))
+        print(f"{'CHECK':<{first}}{'WHERE':<{second}}WHY IT IS BLOCKED")
+        for check, where, reason in rows:
+            print(textwrap.fill(reason, 100, initial_indent=f"{check:<{first}}{where:<{second}}",
+                                subsequent_indent=" " * (first + second)))
         print()
     if result["reported"]:
         names = sorted({item["check"] for item in result["reported"]})

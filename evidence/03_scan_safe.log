@@ -2,12 +2,12 @@
 # phase: 1
 # proves: Safe code passes the gate (exit code 0)
 # command: driftguard scan
-# started: 2026-12-25T03:28:18+01:00
-# seconds: 9.8
+# started: 2026-12-25T03:40:16+01:00
+# seconds: 8.2
 # exit code: 0
 # expected: 0
 # ------------------------------------------------------------
-Scan of lab with Checkov and Gitleaks, 9.1 s
+Scan of lab with Checkov and Gitleaks, 7.7 s
 
 Reported, but not blocking: 9 result(s) of 8 check(s)
     CKV2_AWS_11, CKV2_AWS_12, CKV2_AWS_5, CKV2_AWS_61, CKV2_AWS_62, CKV_AWS_144

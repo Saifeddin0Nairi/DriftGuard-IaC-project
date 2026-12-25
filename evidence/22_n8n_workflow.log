@@ -1,0 +1,24 @@
+# evidence: 22_n8n_workflow
+# phase: 3
+# proves: On a real n8n of the same version (throwaway container), the workflow gives the right decisions and refuses bad requests
+# command: python tools/n8n_container_test.py --keep
+# started: 2026-12-25T03:37:07+01:00
+# seconds: 29.3
+# exit code: 0
+# expected: 0
+# ------------------------------------------------------------
+Real n8n 2.44.7 in a throwaway container, workflow "DriftGuard - Drift alert"
+
+ALERT             HTTP  DECISION            PRIORITY  TICKET    
+critical          200   approval_required   P1        N8N-1     OK
+high              200   approval_required   P2        N8N-2     OK
+medium            200   ticket_only         P3        N8N-3     OK
+low               200   log_only            P4        N8N-4     OK
+unknown severity  400   -                   -         -         OK
+no finding        400   -                   -         -         OK
+not an alert      400   -                   -         -         OK
+wrong secret      403   -                   -         -         OK
+no secret         403   -                   -         -         OK
+
+Still running on http://127.0.0.1:5679/webhook/driftguard-alert
+PASSED: the workflow gives the four decisions and refuses the bad requests

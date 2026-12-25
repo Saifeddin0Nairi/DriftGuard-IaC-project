@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 
 # The same rule is written in lab/terraform/variables.tf: two independent locks.
@@ -33,6 +35,17 @@ def require_local(url: str) -> str:
             f"REFUSED: the AWS endpoint is {url or 'not set'}. DriftGuard only works with an "
             "emulator on this computer, for example http://127.0.0.1:5000. Nothing was done.")
     return url
+
+
+def read_rules(path: Path) -> dict:
+    """Read a rule file. A mistake in it is an error, never an empty list of rules."""
+    try:
+        content = yaml.safe_load(path.read_text("utf-8"))
+        if not isinstance(content, dict):
+            raise ValueError("the file has no content")
+        return content
+    except (yaml.YAMLError, ValueError, OSError) as error:
+        raise DriftGuardError(f"The rule file {path.name} cannot be used: {error}") from error
 
 
 def read_env_file(path: Path) -> dict[str, str]:

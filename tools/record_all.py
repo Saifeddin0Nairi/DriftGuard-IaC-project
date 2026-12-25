@@ -1,6 +1,7 @@
 """Record the evidence again, in the right order, with the real commands.
 
     python tools/record_all.py gate          one group
+    python tools/record_all.py 03 04         only these steps, if they need no preparation
     python tools/record_all.py               every group
 
 A step without a name only prepares the next one: it is run but not recorded. The steps of a
@@ -52,6 +53,35 @@ GROUPS = {
         ("20_baseline_before_after", 2, "Before and after: the baseline removes the false alerts after a deployment", 0,
          "python tools/baseline_demo.py"),
     ]),
+    "response": ("in order", [
+        ("", 0, "", 0, "python tools/reset_lab.py"),
+        ("", 0, "", 0, "driftguard lab up"),
+        ("", 0, "", 0, "driftguard deploy"),
+        ("22_n8n_workflow", 3, "On a real n8n of the same version (throwaway container), the workflow gives the right decisions "
+         "and refuses bad requests", 0, "python tools/n8n_container_test.py --keep"),
+        ("", 0, "", 0, "python tools/manual_change.py open-ssh"),
+        ("23_alert_to_n8n", 3, "The alert reaches n8n, which answers with a decision and a ticket", 2, "driftguard detect"),
+        ("24_n8n_execution", 3, "What n8n really did for this alert, node by node", 0,
+         "python tools/n8n_container_test.py --show INC-0001"),
+        ("25_repair_refused", 3, "Without approval nothing is repaired (exit code 1)", 1, "driftguard repair INC-0001"),
+        ("26_approve", 3, "Approval of exactly this change (here the recording script plays the human)", 0,
+         "driftguard approve INC-0001 --by evidence-script --yes"),
+        ("27_repair", 3, "Terraform restores the safe rule", 0, "driftguard repair INC-0001"),
+        ("28_detect_clean_again", 3, "The next check is clean", 0, "driftguard detect"),
+        ("29_incident_history", 3, "The incident file keeps every step, also the refused repair", 0,
+         "driftguard incidents INC-0001"),
+        ("", 0, "", 0, "python tools/manual_change.py public-acl"),
+        ("", 0, "", 0, "driftguard detect"),
+        ("", 0, "", 0, "driftguard approve INC-0002 --by evidence-script --yes"),
+        ("30_repair_limit", 3, "A change that Terraform cannot undo is said clearly, and the incident stays open", 1,
+         "driftguard repair INC-0002"),
+        ("", 0, "", 0, "python tools/manual_change.py private-acl"),
+        ("", 0, "", 0, "driftguard detect"),
+    ]),
+    "story": ("together", [
+        ("32_story_twice", 3, "After the fix: the whole story runs twice from zero, and SSH is checked in the cloud itself", 0,
+         "python tools/story.py --runs 2"),
+    ]),
 }
 
 
@@ -71,6 +101,10 @@ def record(step: tuple, index: bool) -> bool:
 
 def main() -> int:
     wanted = sys.argv[1:] or list(GROUPS)
+    numbers = [name for name in wanted if name.isdigit()]
+    if numbers:
+        steps = [step for _, group in GROUPS.values() for step in group if step[0][:2] in numbers]
+        GROUPS["chosen"], wanted = ("together", steps), ["chosen"]
     good = True
     for name in wanted:
         order, steps = GROUPS[name]

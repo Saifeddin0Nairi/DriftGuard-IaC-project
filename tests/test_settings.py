@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from driftguard.lock import only_one
-from driftguard.settings import ROOT, DriftGuardError, UnsafeEndpoint, read_env_file, require_local
+from driftguard.settings import ROOT, DriftGuardError, UnsafeEndpoint, read_env_file, read_rules, require_local
 from driftguard.terraform import Terraform, safe_environment
 
 
@@ -69,3 +69,10 @@ def test_two_commands_never_work_at_the_same_time(settings):
                 pass
     with only_one(settings, patience=0.3):  # free again
         pass
+
+
+@pytest.mark.parametrize("text", ["reason: a: b", "", "- just a list"])
+def test_a_broken_rule_file_is_a_clear_error(tmp_path, text):
+    (tmp_path / "gate.yml").write_text(text, encoding="utf-8")
+    with pytest.raises(DriftGuardError, match="gate.yml cannot be used"):
+        read_rules(tmp_path / "gate.yml")
