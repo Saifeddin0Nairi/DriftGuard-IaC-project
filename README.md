@@ -40,8 +40,10 @@ python tools/story.py           # plays the whole story below, from zero (2 to 4
 python tools/gate_attacks.py    # attacks the gate in 26 ways, every attack must be stopped (1 minute)
 ```
 
-To use the commands one by one, open the environment (`.tools\venv\Scripts\activate` on Windows,
-`source .tools/venv/bin/activate` on Linux) and follow the story:
+To use the commands one by one, first put them on the PATH of your terminal, then follow the story:
+
+- Windows (PowerShell): `$env:PATH = "$PWD\.tools\venv\Scripts;$env:PATH"`
+- Linux: `source .tools/venv/bin/activate`
 
 | Step | Command | Result |
 |---|---|---|
