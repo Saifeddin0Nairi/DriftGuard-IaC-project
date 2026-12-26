@@ -1,14 +1,14 @@
 # Evidence index
 
 Every row is a real run on the author's computer. `tools/evidence.py` ran the command and saved the
-output and the exit code in the log file.
+output and the exit code in the log file. [README.md](README.md) explains each one.
 
 - **Terminal images are rendered from the saved output** (the log of the same row), because the screen
   was locked during the night. They are not photos of a desktop window.
 - Rows whose command starts with `browser` are real screenshots of a web page in headless Chromium.
 - Tokens, keys and the Windows user name are replaced by `<hidden>` and `<user>`, and the project folder by `.`.
   Nothing else is changed.
-- 06 and 27 are useful failures: they show the state before a fix.
+- 06, 27, 37 and 40 are useful failures: they show the state before a fix.
 - An exit code other than 0 can be the wanted result: a gate that blocks unsafe code must fail.
 
 Check the files: `python tools/evidence.py verify`
