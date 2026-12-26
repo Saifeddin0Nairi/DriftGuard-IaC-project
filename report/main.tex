@@ -6,7 +6,7 @@
 \input{attacks.tex} % the attacks, before and after
 
 % Optional: write your links between the braces, for example github.com/name/driftguard-iac. Empty means: not shown.
-\newcommand{\repository}{}
+\newcommand{\repository}{github.com/Saifeddin0Nairi/driftguard-iac}
 \newcommand{\contact}{}
 
 \begin{document}
@@ -34,7 +34,7 @@
   \foreach \x/\n/\t in {20/{\AlertMedian{} s}/{median time from the manual change to the alert},64/{\AttacksNow{} of \AttacksTotal}/{attacks stopped. \AttacksWorked{} of them worked when I found them},108/{0 of 10}/{false alerts in checks of a clean account},152/{\UnitTests}/{unit tests, and \EvidenceRows{} recorded runs as evidence}}
     {\draw[nightsoft!45!night,line width=0.6pt] (\x,-214) -- ++(38,0); \node[anchor=base west,inner sep=0,text=white,font=\bfseries\size{19}{20}] at (\x,-223.5) {\n}; \node[anchor=north west,inner sep=0,text width=39mm,align=left,text=nightsoft,font=\size{9}{12.6}] at (\x,-227) {\RaggedRight\hyphenpenalty=10000\t\par};}
   \node[anchor=south west,inner sep=0,align=left,text=white,font=\size{10.6}{15.6}] at (20,-279) {{\bfseries Saif Eddin Nairi}\\{\color{nightsoft}Cybersecurity engineering student, EPI Digital School, Sousse}};
-  \node[anchor=south east,inner sep=0,align=right,text=nightsoft,font=\size{9}{13}] at (190,-279) {\repository\\Lab results on a local AWS emulator.\\No real AWS account was used.};
+  \node[anchor=south east,inner sep=0,align=right,text=nightsoft,font=\size{9}{13}] at (190,-279) {\ifdefempty{\repository}{}{\href{https://\repository}{\repository}\\}Lab results on a local AWS emulator.\\No real AWS account was used.};
 \end{tikzpicture}
 
 % ================================================================ summary
@@ -560,7 +560,7 @@ The most important result is not a time or a number. It is the way to work. A se
   \node[anchor=north west,inner sep=0,text=white,align=left,font=\ttfamily\size{9.2}{15}] at (5,-4.6) {python tools/bootstrap.py\\python tools/story.py\\python tools/gate\_attacks.py};
   \node[anchor=north west,inner sep=0,text=nightsoft,align=left,font=\size{9}{15}] at (76,-4.6) {installs the pinned tools in the project folder\\plays the whole story from zero, on a local emulator\\runs the \AttacksTotal{} attacks};
 \end{tikzpicture}
-\ifdefempty{\repository}{}{\par\vspace{2mm}Code and evidence: \key{\repository}}\ifdefempty{\contact}{}{\par Contact: \key{\contact}}
+\ifdefempty{\repository}{}{\par\vspace{2mm}Code and evidence: \key{\href{https://\repository}{\repository}}}\ifdefempty{\contact}{}{\par Contact: \key{\contact}}
 
 % ================================================================ sources
 \clearpage\gdef\running{Webography}\phantomsection\pdfbookmark[1]{Webography}{web}
