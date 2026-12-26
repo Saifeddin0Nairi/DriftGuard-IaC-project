@@ -429,7 +429,7 @@ Noise & Ten checks of a clean lab, then a restart & No alert, then one clear mes
 SOC workflow & Nine requests on a separate n8n server & Four right decisions, five refusals & 19\\
 Whole story & Three times from zero, with the author's own n8n & Passed each time & 28, 35\\
 Limit of a repair & A change that Terraform cannot undo & Said clearly, the incident stays open & 26\\
-Pipelines & The steps of both GitHub workflows in a local Ubuntu & Passed, not run on GitHub yet & 33\\
+Pipelines & The steps of both GitHub workflows in a local Ubuntu & Passed. \cmd{gate.yml} also passed on GitHub & 33\\
 Unit tests & \UnitTests{} tests & Passed & 38\\
 \end{tabularx}\end{grid}
 \tabcap{Functional tests}
@@ -474,7 +474,7 @@ Gate & Secrets are found by their form or their name. For playbooks, only downlo
 Repair & Terraform cannot restore a setting that is not in the code. & Write every important setting in the code\\
 Terraform state & Somebody who runs Terraform outside DriftGuard can make a change look normal. & Only the pipeline runs Terraform, with a shared and locked state\\
 n8n & The workflow gives a decision. It does not contact anybody yet. & A message to the team\\
-Pipelines & Checked with actionlint and in a local Ubuntu. They have not run on GitHub yet. & Publish the project and look at the first run\\
+Pipelines & Both passed in a local Ubuntu. On GitHub, \cmd{gate.yml} passed on 26 December 2026, and \cmd{drift.yml} had not run yet. & Run \cmd{drift.yml} there too, and refuse a merge when \cmd{gate.yml} fails\\
 AWS provider & Pinned to 6.22.1 because of the emulator. & The current version with a real account\\
 \end{tabularx}\end{grid}
 \tabcap{Limits and next steps}

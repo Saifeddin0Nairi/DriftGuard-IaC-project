@@ -121,7 +121,7 @@ GROUPS = {
     ]),
     "workflows": ("in order", [
         ("33_workflow_steps", 6, "actionlint finds no error, and the steps of both GitHub workflows pass in a local Ubuntu "
-         "container (they have not run on GitHub yet)", 0, "python tools/workflow_test.py"),
+         "container", 0, "python tools/workflow_test.py"),
     ]),
     "own_n8n": ("in order", [  # needs the address and an API key of your own n8n in .env
         prepare("python tools/n8n_container_test.py --stop"),  # or the throwaway one would answer in its place

@@ -13,21 +13,35 @@ Everything runs on one computer with a local AWS emulator ([Moto](https://docs.g
 is needed, and DriftGuard refuses to work with a real one.
 
 ```mermaid
-flowchart LR
-    Dev([Developer]) -->|code| Gate[Gate]
-    Gate -->|safe code| TF[Terraform]
-    Gate -->|blocked| Dev
-    TF -->|deploy| Cloud[(AWS emulator)]
-    Admin([Manual change]) -->|console| Cloud
-    Cloud -->|real settings| Det[Detector]
-    TF -->|expected settings| Det
-    Det -->|events| Log[(Events file)]
-    Det -->|drift| Inc[Incident]
-    Inc -->|alert| N8N[n8n]
-    N8N -->|decision, ticket| Inc
-    Human([Approver]) -->|approval| Inc
-    Inc -->|repair| TF
+flowchart TB
+    subgraph before [Before deployment]
+        direction LR
+        Dev([Developer]) -->|code| Gate[Gate]
+        Gate -->|blocked| Dev
+    end
+    subgraph lab [The lab]
+        direction LR
+        TF[Terraform] -->|deploy| Cloud[(AWS emulator)]
+        Admin([Manual change]) -->|console| Cloud
+    end
+    subgraph after [After deployment]
+        direction LR
+        Human([Approver]) -->|approval| Inc
+        Det[Detector] -->|drift| Inc[Incident]
+        Inc -->|alert| N8N[n8n]
+        N8N -->|decision, ticket| Inc
+        Det -->|events| Log[(Events file)]
+    end
+    before -->|safe code| lab
+    lab -->|expected and real settings| after
+    after -->|repair| lab
+    classDef own fill:#6741d9,stroke:#6741d9,color:#ffffff
+    class Gate,Det,Inc own
+    classDef area fill:transparent,stroke:#8a63d2
+    class before,lab,after area
 ```
+
+The purple boxes are DriftGuard. The others are the tools it works with, and people.
 
 ## Quick start
 
@@ -88,7 +102,8 @@ The slowest check was the one inside the first deployment: it also prepares Terr
 | Repair without approval | Refused, checked in the cloud itself |
 | Whole story from zero, with the author's own n8n | Passed three times |
 
-Every result has its command, output, exit code and image in the [evidence index](evidence/INDEX.md).
+Every result is recorded in the folder [`evidence`](evidence/README.md), with its command, output, exit code and picture,
+and an explanation of how it works.
 
 ## What is in the repository
 
@@ -100,7 +115,7 @@ Every result has its command, output, exit code and image in the [evidence index
 | [`rules`](rules) | [`gate.yml`](rules/gate.yml): what blocks a deployment. [`severity.yml`](rules/severity.yml): 18 severity rules. Seven of them judge the code, the final plan and the real cloud |
 | [`soar`](soar) | The n8n workflow, without any credential |
 | [`tools`](tools) | Installation, tests of the whole story, measures, evidence, report |
-| [`evidence`](evidence/INDEX.md) | Real outputs and images, with their SHA-256 |
+| [`evidence`](evidence/README.md) | 40 recordings of real outputs, each one explained. [`INDEX.md`](evidence/INDEX.md) has their SHA-256 |
 | [`report`](report/DriftGuard_Report_v3.pdf) | The report in PDF (18 pages) and its LaTeX source |
 | [`docs/IMPACT.md`](docs/IMPACT.md) | Two pages for a manager |
 
@@ -140,7 +155,9 @@ redirect. If n8n runs in a virtual machine, forward its port to `127.0.0.1`.
 ## Limits
 
 - It works only with a local AWS emulator, on purpose. AWS can behave differently.
-- The GitHub workflows have not run on GitHub yet. Their steps passed in a local Ubuntu container.
+- On GitHub, the workflow "Gate" passed on 26 December 2026. "Drift story" had not run there on that day: its steps
+  passed in a local Ubuntu container. The [Actions page](https://github.com/Saifeddin0Nairi/DriftGuard-IaC-project/actions)
+  shows the latest runs.
 - The n8n workflow was tested on two servers with the same version (2.44.7): a throwaway container, and the author's own
   n8n, where `driftguard soar install` added it with the API.
 - The gate knows many tricks, but not all. Secrets are found by their form or by their name: a password in a setting with

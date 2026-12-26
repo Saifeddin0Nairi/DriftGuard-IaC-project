@@ -1,8 +1,8 @@
 """Run the steps of the GitHub workflows in a local Ubuntu container.
 
-GitHub has not run these workflows yet. This test is the next best thing: it reads the "run"
-steps of .github/workflows/*.yml and runs them, in the same order, on the same version of
-Ubuntu, in a fresh clone of the last commit. The "uses" steps (checkout, upload) are skipped.
+This tests a workflow before the upload. It reads the "run" steps of .github/workflows/*.yml
+and runs them, in the same order, on the same version of Ubuntu, in a fresh clone of the last
+commit. The "uses" steps (checkout, upload) are skipped.
 Each workflow gets a new and empty container, like a new machine of GitHub: nothing is kept from
 an earlier run.
 
